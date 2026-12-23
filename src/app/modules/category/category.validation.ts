@@ -11,6 +11,9 @@ export const createCategorySchema = z.object({
     tagline: z.string().optional(),
     badge: z.string().optional(),
     startingPrice: z.number().optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
+    status: z.enum(["Active", "Inactive"]).optional(),
 });
 
 export const updateCategorySchema = z.object({
@@ -24,4 +27,7 @@ export const updateCategorySchema = z.object({
     tagline: z.string().optional(),
     badge: z.string().optional(),
     startingPrice: z.number().optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
+    status: z.enum(["Active", "Inactive"]).optional(),
 });

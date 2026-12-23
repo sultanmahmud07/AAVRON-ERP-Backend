@@ -19,6 +19,20 @@ const userSchema = new Schema<IUser>({
         enum: Object.values(Role),
         default: Role.USER
     },
+    vendor: {
+        type: Schema.Types.ObjectId,
+        ref: "Vendor",
+    },
+    branch: {
+        type: Schema.Types.ObjectId,
+        ref: "Branch",
+    },
+    branches: [
+        {
+            type: Schema.Types.ObjectId,
+            ref: "Branch",
+        },
+    ],
     phone: { type: String },
     picture: { type: String },
     address: { type: String },

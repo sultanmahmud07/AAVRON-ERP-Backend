@@ -8,6 +8,8 @@ export enum REVIEW_STATUS {
 
 export interface IReview {
     product: Types.ObjectId;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
     user?: Types.ObjectId;
     userName: string;
     userEmail?: string;

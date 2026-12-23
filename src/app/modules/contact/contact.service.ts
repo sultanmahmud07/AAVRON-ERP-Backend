@@ -5,18 +5,26 @@ import { envVars } from "../../config/env";
 import AppError from "../../errorHelpers/AppError";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { sendEmail } from "../../utils/sendEmail";
+import {
+    buildTenantMongoFilter,
+    isPlatformAdminRole,
+    ITenantScope,
+    toObjectId,
+} from "../../utils/tenantScope";
 import { User } from "../user/user.model";
 import { contactSearchableFields } from "./contact.constant";
 import { CONTACT_STATUS, IContact, INQUIRY_TOPIC } from "./contact.interface";
 import { Contact } from "./contact.model";
 
-const createContact = async (payload: any, userId?: string) => {
+const createContact = async (payload: any, userId?: string, tenant?: ITenantScope) => {
     let name = payload.name || payload.fullName || payload.yourFullName;
     const phone = payload.phone || payload.phoneNumber || payload.mobileNumber || payload.whatsapp;
     let email = payload.email;
     const message = payload.message || payload.details || payload.inquiryDetails;
     const topic = payload.topic || INQUIRY_TOPIC.GENERAL;
     const orderNumber = payload.orderNumber || payload.orderReference;
+    const vendorId = toObjectId(payload.vendor) || tenant?.vendorId;
+    const branchId = toObjectId(payload.branch) || tenant?.branchId;
 
     if (userId) {
         const user = await User.findById(userId);
@@ -34,6 +42,8 @@ const createContact = async (payload: any, userId?: string) => {
         orderNumber,
         message,
         status: CONTACT_STATUS.PENDING,
+        ...(vendorId ? { vendor: vendorId } : {}),
+        ...(branchId ? { branch: branchId } : {}),
     };
 
     if (userId) {
@@ -71,10 +81,21 @@ const createContact = async (payload: any, userId?: string) => {
     return contact;
 };
 
-const getAllContacts = async (query: Record<string, string>) => {
+const getAllContacts = async (query: Record<string, string>, tenant?: ITenantScope) => {
+    const baseFilter =
+        tenant && (!isPlatformAdminRole(tenant.role) || tenant.vendorId || tenant.branchId)
+            ? buildTenantMongoFilter(tenant, { allowUnassignedBranchForVendor: true })
+            : {};
+
+    const cleanQuery = { ...query };
+    delete cleanQuery.vendor;
+    delete cleanQuery.vendorId;
+    delete cleanQuery.branch;
+    delete cleanQuery.branchId;
+
     const queryBuilder = new QueryBuilder(
-        Contact.find().populate("user", "name email phone role"),
-        query
+        Contact.find(baseFilter).populate("user", "name email phone role"),
+        cleanQuery
     );
 
     const contactsQuery = queryBuilder

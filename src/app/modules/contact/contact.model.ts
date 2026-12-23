@@ -45,6 +45,14 @@ const contactSchema = new Schema<IContact>(
             type: Schema.Types.ObjectId,
             ref: "User",
         },
+        vendor: {
+            type: Schema.Types.ObjectId,
+            ref: "Vendor",
+        },
+        branch: {
+            type: Schema.Types.ObjectId,
+            ref: "Branch",
+        },
     },
     {
         timestamps: true,

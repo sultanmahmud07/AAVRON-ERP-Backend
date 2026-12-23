@@ -8,6 +8,14 @@ const reviewSchema = new Schema<IReview>(
             ref: "Product",
             required: true,
         },
+        vendor: {
+            type: Schema.Types.ObjectId,
+            ref: "Vendor",
+        },
+        branch: {
+            type: Schema.Types.ObjectId,
+            ref: "Branch",
+        },
         user: {
             type: Schema.Types.ObjectId,
             ref: "User",

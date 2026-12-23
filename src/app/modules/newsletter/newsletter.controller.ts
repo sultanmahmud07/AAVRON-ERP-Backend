@@ -5,7 +5,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import { NewsletterService } from "./newsletter.service";
 
 const subscribe = catchAsync(async (req: Request, res: Response) => {
-    const result = await NewsletterService.subscribe(req.body);
+    const result = await NewsletterService.subscribe(req.body, req.tenant);
 
     sendResponse(res, {
         statusCode: result.isAlreadySubscribed ? httpStatus.OK : httpStatus.CREATED,
@@ -28,7 +28,10 @@ const unsubscribe = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getAllSubscribers = catchAsync(async (req: Request, res: Response) => {
-    const result = await NewsletterService.getAllSubscribers(req.query as Record<string, string>);
+    const result = await NewsletterService.getAllSubscribers(
+        req.query as Record<string, string>,
+        req.tenant
+    );
 
     sendResponse(res, {
         statusCode: httpStatus.OK,

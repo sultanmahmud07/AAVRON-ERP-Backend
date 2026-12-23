@@ -9,7 +9,7 @@ import { OrderService } from "./order.service";
 
 const createOrder = catchAsync(async (req: Request, res: Response) => {
     const decodeToken = req.user as JwtPayload | undefined;
-    const result = await OrderService.createOrder(req.body, decodeToken?.userId);
+    const result = await OrderService.createOrder(req.body, decodeToken?.userId, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.CREATED,
         success: true,
@@ -32,7 +32,7 @@ const getUserOrders = catchAsync(async (req: Request, res: Response) => {
 
 const getSingleOrder = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const result = await OrderService.getSingleOrder(id);
+    const result = await OrderService.getSingleOrder(id, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -42,7 +42,10 @@ const getSingleOrder = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getAllOrders = catchAsync(async (req: Request, res: Response) => {
-    const result = await OrderService.getAllOrders(req.query as Record<string, string>);
+    const result = await OrderService.getAllOrders(
+        req.query as Record<string, string>,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -55,7 +58,7 @@ const getAllOrders = catchAsync(async (req: Request, res: Response) => {
 const updateOrderStatus = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
     const { status } = req.body;
-    const result = await OrderService.updateOrderStatus(id, status as ORDER_STATUS);
+    const result = await OrderService.updateOrderStatus(id, status as ORDER_STATUS, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -66,10 +69,14 @@ const updateOrderStatus = catchAsync(async (req: Request, res: Response) => {
 
 const cancelOrder = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const decodeToken = req.user as JwtPayload;
-    const isAdmin = decodeToken.role === Role.ADMIN || decodeToken.role === Role.SUPER_ADMIN;
+    const decodeToken = req.user as JwtPayload | undefined;
+    const isAdmin =
+        decodeToken?.role === Role.ADMIN ||
+        decodeToken?.role === Role.SUPER_ADMIN ||
+        decodeToken?.role === Role.VENDOR ||
+        decodeToken?.role === Role.BRANCH_MANAGER;
 
-    const result = await OrderService.cancelOrder(id, decodeToken.userId, isAdmin);
+    const result = await OrderService.cancelOrder(id, decodeToken?.userId, isAdmin, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,

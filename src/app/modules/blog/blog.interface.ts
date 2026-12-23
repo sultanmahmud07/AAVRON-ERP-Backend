@@ -17,6 +17,8 @@ export interface IBlog {
   focusingKeyword?: string; // ✅ Main SEO keyword
   content: string;
   author?: Types.ObjectId;
+  vendor?: Types.ObjectId;
+  branch?: Types.ObjectId;
   thumbnail?: string;
   views?: number; // ✅ Track blog views
   isPublished?: boolean;

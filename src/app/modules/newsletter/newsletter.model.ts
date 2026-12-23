@@ -10,6 +10,14 @@ const newsletterSchema = new Schema<INewsletter>(
             lowercase: true,
             trim: true,
         },
+        vendor: {
+            type: Schema.Types.ObjectId,
+            ref: "Vendor",
+        },
+        branch: {
+            type: Schema.Types.ObjectId,
+            ref: "Branch",
+        },
         isSubscribed: {
             type: Boolean,
             default: true,

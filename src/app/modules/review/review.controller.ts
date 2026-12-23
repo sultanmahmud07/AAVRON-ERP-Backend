@@ -67,7 +67,10 @@ const getProductReviews = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getAllReviews = catchAsync(async (req: Request, res: Response) => {
-    const result = await ReviewService.getAllReviews(req.query as Record<string, string>);
+    const result = await ReviewService.getAllReviews(
+        req.query as Record<string, string>,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -80,9 +83,19 @@ const getAllReviews = catchAsync(async (req: Request, res: Response) => {
 const updateReview = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
     const decodeToken = req.user as JwtPayload | undefined;
-    const isAdmin = decodeToken?.role === Role.ADMIN || decodeToken?.role === Role.SUPER_ADMIN;
+    const isAdmin =
+        decodeToken?.role === Role.ADMIN ||
+        decodeToken?.role === Role.SUPER_ADMIN ||
+        decodeToken?.role === Role.VENDOR ||
+        decodeToken?.role === Role.BRANCH_MANAGER;
 
-    const result = await ReviewService.updateReview(id, req.body, decodeToken?.userId, isAdmin);
+    const result = await ReviewService.updateReview(
+        id,
+        req.body,
+        decodeToken?.userId,
+        isAdmin,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -94,9 +107,18 @@ const updateReview = catchAsync(async (req: Request, res: Response) => {
 const deleteReview = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
     const decodeToken = req.user as JwtPayload | undefined;
-    const isAdmin = decodeToken?.role === Role.ADMIN || decodeToken?.role === Role.SUPER_ADMIN;
+    const isAdmin =
+        decodeToken?.role === Role.ADMIN ||
+        decodeToken?.role === Role.SUPER_ADMIN ||
+        decodeToken?.role === Role.VENDOR ||
+        decodeToken?.role === Role.BRANCH_MANAGER;
 
-    const result = await ReviewService.deleteReview(id, decodeToken?.userId, isAdmin);
+    const result = await ReviewService.deleteReview(
+        id,
+        decodeToken?.userId,
+        isAdmin,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,

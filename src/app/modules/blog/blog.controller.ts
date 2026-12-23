@@ -8,6 +8,8 @@ import { IBlog } from './blog.interface';
 const createBlog = catchAsync(async (req: Request, res: Response) => {
       const payload: IBlog = {
             ...req.body,
+            ...(req.tenant?.vendorId ? { vendor: req.tenant.vendorId } : {}),
+            ...(req.tenant?.branchId ? { branch: req.tenant.branchId } : {}),
             thumbnail: req.file?.path
         }
     const result = await BlogService.createBlog(payload);
@@ -22,7 +24,7 @@ const createBlog = catchAsync(async (req: Request, res: Response) => {
 const getAllBlog = catchAsync(async (req: Request, res: Response) => {
 
     const query = req.query
-    const result = await BlogService.getAllBlog(query as Record<string, string>);
+    const result = await BlogService.getAllBlog(query as Record<string, string>, req.tenant);
     sendResponse(res, {
         statusCode: 200,
         success: true,
@@ -47,7 +49,7 @@ const updateBlog = catchAsync(async (req: Request, res: Response) => {
         ...req.body,
        thumbnail: req.file?.path
     }
-    const result = await BlogService.updateBlog(req.params.id, payload);
+    const result = await BlogService.updateBlog(req.params.id, payload, req.tenant);
     sendResponse(res, {
         statusCode: 200,
         success: true,
@@ -57,7 +59,7 @@ const updateBlog = catchAsync(async (req: Request, res: Response) => {
 });
 const deleteBlog = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const result = await BlogService.deleteBlog(id);
+    const result = await BlogService.deleteBlog(id, req.tenant);
     sendResponse(res, {
         statusCode: 200,
         success: true,

@@ -7,7 +7,7 @@ import { ContactService } from "./contact.service";
 
 const createContact = catchAsync(async (req: Request, res: Response) => {
     const decodeToken = req.user as JwtPayload | undefined;
-    const result = await ContactService.createContact(req.body, decodeToken?.userId);
+    const result = await ContactService.createContact(req.body, decodeToken?.userId, req.tenant);
 
     sendResponse(res, {
         statusCode: httpStatus.CREATED,
@@ -18,7 +18,10 @@ const createContact = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getAllContacts = catchAsync(async (req: Request, res: Response) => {
-    const result = await ContactService.getAllContacts(req.query as Record<string, string>);
+    const result = await ContactService.getAllContacts(
+        req.query as Record<string, string>,
+        req.tenant
+    );
 
     sendResponse(res, {
         statusCode: httpStatus.OK,

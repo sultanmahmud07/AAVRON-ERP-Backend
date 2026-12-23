@@ -10,6 +10,7 @@ import { Product } from "../product/product.model";
 import { REVIEW_STATUS } from "../review/review.interface";
 import { Review } from "../review/review.model";
 import { IsActive } from "../user/user.interface";
+import { buildTenantMongoFilter, ITenantScope } from "../../utils/tenantScope";
 import { User } from "../user/user.model";
 
 const getDateBoundaries = () => {
@@ -45,15 +46,48 @@ const getDateBoundaries = () => {
     };
 };
 
+const buildOrderStatsTenantMatch = (tenant?: ITenantScope): Record<string, unknown> => {
+    const conditions: Record<string, unknown>[] = [];
+    if (tenant?.vendorId) {
+        conditions.push({
+            $or: [
+                { vendor: tenant.vendorId },
+                { vendors: tenant.vendorId },
+                { "items.vendor": tenant.vendorId },
+            ],
+        });
+    }
+    if (tenant?.branchId) {
+        conditions.push({
+            $or: [
+                { branch: tenant.branchId },
+                { branches: tenant.branchId },
+                { "items.branch": tenant.branchId },
+            ],
+        });
+    } else if (tenant?.allowedBranchIds?.length) {
+        conditions.push({
+            $or: [
+                { branch: { $in: tenant.allowedBranchIds } },
+                { branches: { $in: tenant.allowedBranchIds } },
+                { "items.branch": { $in: tenant.allowedBranchIds } },
+            ],
+        });
+    }
+    return conditions.length > 0 ? { $and: conditions } : {};
+};
+
 /**
  * Get continuous 7-day sales breakdown (Weekly Sales)
  */
-const getWeeklySalesData = async () => {
+const getWeeklySalesData = async (tenant?: ITenantScope) => {
     const { sevenDaysAgo } = getDateBoundaries();
+    const orderTenantMatch = buildOrderStatsTenantMatch(tenant);
 
     const weeklyAgg = await Order.aggregate([
         {
             $match: {
+                ...orderTenantMatch,
                 createdAt: { $gte: sevenDaysAgo },
                 status: { $ne: ORDER_STATUS.CANCELLED },
             },
@@ -114,12 +148,14 @@ const getWeeklySalesData = async () => {
 /**
  * Get continuous 12-month sales breakdown (Monthly Sales)
  */
-const getMonthlySalesData = async () => {
+const getMonthlySalesData = async (tenant?: ITenantScope) => {
     const { twelveMonthsAgo } = getDateBoundaries();
+    const orderTenantMatch = buildOrderStatsTenantMatch(tenant);
 
     const monthlyAgg = await Order.aggregate([
         {
             $match: {
+                ...orderTenantMatch,
                 createdAt: { $gte: twelveMonthsAgo },
                 status: { $ne: ORDER_STATUS.CANCELLED },
             },
@@ -179,7 +215,11 @@ const getMonthlySalesData = async () => {
 /**
  * Complete Dashboard Overview Stats
  */
-const getDashboardOverview = async () => {
+const getDashboardOverview = async (tenant?: ITenantScope) => {
+    const tenantMatch = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
+    const orderTenantMatch = buildOrderStatsTenantMatch(tenant);
     const { startOfToday, sevenDaysAgo, startOfMonth } = getDateBoundaries();
 
     const [
@@ -216,7 +256,7 @@ const getDashboardOverview = async () => {
     ] = await Promise.all([
         // 1. Overall Revenue (Excluding cancelled orders)
         Order.aggregate([
-            { $match: { status: { $ne: ORDER_STATUS.CANCELLED } } },
+            { $match: { ...orderTenantMatch, status: { $ne: ORDER_STATUS.CANCELLED } } },
             {
                 $group: {
                     _id: null,
@@ -241,6 +281,7 @@ const getDashboardOverview = async () => {
         Order.aggregate([
             {
                 $match: {
+                    ...orderTenantMatch,
                     createdAt: { $gte: startOfToday },
                     status: { $ne: ORDER_STATUS.CANCELLED },
                 },
@@ -258,6 +299,7 @@ const getDashboardOverview = async () => {
         Order.aggregate([
             {
                 $match: {
+                    ...orderTenantMatch,
                     createdAt: { $gte: sevenDaysAgo },
                     status: { $ne: ORDER_STATUS.CANCELLED },
                 },
@@ -275,6 +317,7 @@ const getDashboardOverview = async () => {
         Order.aggregate([
             {
                 $match: {
+                    ...orderTenantMatch,
                     createdAt: { $gte: startOfMonth },
                     status: { $ne: ORDER_STATUS.CANCELLED },
                 },
@@ -289,10 +332,11 @@ const getDashboardOverview = async () => {
         ]),
 
         // 5. Total Order Count
-        Order.countDocuments(),
+        Order.countDocuments(orderTenantMatch),
 
         // 6. Orders by Status
         Order.aggregate([
+            ...(Object.keys(orderTenantMatch).length ? [{ $match: orderTenantMatch }] : []),
             {
                 $group: {
                     _id: "$status",
@@ -304,6 +348,7 @@ const getDashboardOverview = async () => {
 
         // 7. Payment Methods Breakdown
         Order.aggregate([
+            ...(Object.keys(orderTenantMatch).length ? [{ $match: orderTenantMatch }] : []),
             {
                 $group: {
                     _id: "$paymentMethod",
@@ -315,6 +360,7 @@ const getDashboardOverview = async () => {
 
         // 8. Delivery Zone Breakdown
         Order.aggregate([
+            ...(Object.keys(orderTenantMatch).length ? [{ $match: orderTenantMatch }] : []),
             {
                 $group: {
                     _id: "$deliveryZone",
@@ -325,32 +371,32 @@ const getDashboardOverview = async () => {
         ]),
 
         // 9. Product Inventory Counts
-        Product.countDocuments(),
-        Product.countDocuments({ stock: { $gt: 5 } }),
-        Product.countDocuments({ stock: { $gt: 0, $lte: 5 } }),
-        Product.countDocuments({ stock: { $lte: 0 } }),
+        Product.countDocuments(tenantMatch),
+        Product.countDocuments({ ...tenantMatch, stock: { $gt: 5 } }),
+        Product.countDocuments({ ...tenantMatch, stock: { $gt: 0, $lte: 5 } }),
+        Product.countDocuments({ ...tenantMatch, stock: { $lte: 0 } }),
 
         // 10. Low Stock Alerts List (stock <= 5)
-        Product.find({ stock: { $lte: 5 } })
+        Product.find({ ...tenantMatch, stock: { $lte: 5 } })
             .select("name slug images price stock category")
             .sort({ stock: 1 })
             .limit(6)
             .lean(),
 
         // 11. User / Customer Stats
-        User.countDocuments(),
-        User.countDocuments({ isActive: IsActive.ACTIVE }),
+        User.countDocuments(tenantMatch),
+        User.countDocuments({ ...tenantMatch, isActive: IsActive.ACTIVE }),
 
         // 12. Newsletter Subscribers
-        Newsletter.countDocuments({ isSubscribed: true }),
+        Newsletter.countDocuments({ ...tenantMatch, isSubscribed: true }),
 
         // 13. Contact Concierge Inquiries
-        Contact.countDocuments(),
-        Contact.countDocuments({ status: CONTACT_STATUS.PENDING }),
+        Contact.countDocuments(tenantMatch),
+        Contact.countDocuments({ ...tenantMatch, status: CONTACT_STATUS.PENDING }),
 
         // 14. Reviews & Rating summary
         Review.aggregate([
-            { $match: { status: REVIEW_STATUS.APPROVED } },
+            { $match: { ...tenantMatch, status: REVIEW_STATUS.APPROVED } },
             {
                 $group: {
                     _id: null,
@@ -361,14 +407,14 @@ const getDashboardOverview = async () => {
         ]),
 
         // 15. Weekly Sales Trend Chart Data (Last 7 Days)
-        getWeeklySalesData(),
+        getWeeklySalesData(tenant),
 
         // 16. Monthly Sales Trend Chart Data (Last 12 Months)
-        getMonthlySalesData(),
+        getMonthlySalesData(tenant),
 
         // 17. Top Selling Products
         Order.aggregate([
-            { $match: { status: { $ne: ORDER_STATUS.CANCELLED } } },
+            { $match: { ...orderTenantMatch, status: { $ne: ORDER_STATUS.CANCELLED } } },
             { $unwind: "$items" },
             {
                 $group: {
@@ -385,10 +431,10 @@ const getDashboardOverview = async () => {
         ]),
 
         // 18. Recent Orders
-        Order.find()
+        Order.find(orderTenantMatch)
             .sort({ createdAt: -1 })
             .limit(8)
-            .select("orderNumber shippingAddress items totalAmount paymentMethod status paymentStatus createdAt")
+            .select("orderNumber shippingAddress items totalAmount paymentMethod status paymentStatus vendor branch createdAt")
             .lean(),
     ]);
 
@@ -459,8 +505,11 @@ const getDashboardOverview = async () => {
 /**
  * User & Customer Analytics
  */
-const getUserStats = async () => {
+const getUserStats = async (tenant?: ITenantScope) => {
     const { sevenDaysAgo, thirtyDaysAgo } = getDateBoundaries();
+    const tenantMatch = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
 
     const [
         totalUsers,
@@ -472,13 +521,14 @@ const getUserStats = async () => {
         usersByRole,
         totalSubscribers,
     ] = await Promise.all([
-        User.countDocuments(),
-        User.countDocuments({ isActive: IsActive.ACTIVE }),
-        User.countDocuments({ isActive: IsActive.INACTIVE }),
-        User.countDocuments({ isActive: IsActive.BLOCKED }),
-        User.countDocuments({ createdAt: { $gte: sevenDaysAgo } }),
-        User.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
+        User.countDocuments(tenantMatch),
+        User.countDocuments({ ...tenantMatch, isActive: IsActive.ACTIVE }),
+        User.countDocuments({ ...tenantMatch, isActive: IsActive.INACTIVE }),
+        User.countDocuments({ ...tenantMatch, isActive: IsActive.BLOCKED }),
+        User.countDocuments({ ...tenantMatch, createdAt: { $gte: sevenDaysAgo } }),
+        User.countDocuments({ ...tenantMatch, createdAt: { $gte: thirtyDaysAgo } }),
         User.aggregate([
+            ...(Object.keys(tenantMatch).length ? [{ $match: tenantMatch }] : []),
             {
                 $group: {
                     _id: "$role",
@@ -486,7 +536,7 @@ const getUserStats = async () => {
                 },
             },
         ]),
-        Newsletter.countDocuments({ isSubscribed: true }),
+        Newsletter.countDocuments({ ...tenantMatch, isSubscribed: true }),
     ]);
 
     return {
@@ -504,7 +554,11 @@ const getUserStats = async () => {
 /**
  * Product & Inventory Analytics
  */
-const getProductStats = async () => {
+const getProductStats = async (tenant?: ITenantScope) => {
+    const tenantMatch = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
+
     const [
         totalProducts,
         totalCategories,
@@ -517,15 +571,16 @@ const getProductStats = async () => {
         productsByCategory,
         lowStockAlerts,
     ] = await Promise.all([
-        Product.countDocuments(),
-        Category.countDocuments(),
-        Product.countDocuments({ stock: { $gt: 5 } }),
-        Product.countDocuments({ stock: { $gt: 0, $lte: 5 } }),
-        Product.countDocuments({ stock: { $lte: 0 } }),
-        Product.countDocuments({ isFeatured: true }),
-        Product.countDocuments({ isTrending: true }),
-        Product.countDocuments({ isBestSeller: true }),
+        Product.countDocuments(tenantMatch),
+        Category.countDocuments(tenantMatch),
+        Product.countDocuments({ ...tenantMatch, stock: { $gt: 5 } }),
+        Product.countDocuments({ ...tenantMatch, stock: { $gt: 0, $lte: 5 } }),
+        Product.countDocuments({ ...tenantMatch, stock: { $lte: 0 } }),
+        Product.countDocuments({ ...tenantMatch, isFeatured: true }),
+        Product.countDocuments({ ...tenantMatch, isTrending: true }),
+        Product.countDocuments({ ...tenantMatch, isBestSeller: true }),
         Product.aggregate([
+            ...(Object.keys(tenantMatch).length ? [{ $match: tenantMatch }] : []),
             {
                 $group: {
                     _id: "$category",
@@ -537,7 +592,7 @@ const getProductStats = async () => {
             },
             { $sort: { count: -1 } },
         ]),
-        Product.find({ stock: { $lte: 5 } })
+        Product.find({ ...tenantMatch, stock: { $lte: 5 } })
             .select("name slug images price stock category")
             .sort({ stock: 1 })
             .limit(10)
@@ -561,8 +616,9 @@ const getProductStats = async () => {
 /**
  * Order Analytics (with Weekly & Monthly Sales)
  */
-const getOrderStats = async () => {
+const getOrderStats = async (tenant?: ITenantScope) => {
     const { startOfToday, sevenDaysAgo, startOfMonth, thirtyDaysAgo } = getDateBoundaries();
+    const orderTenantMatch = buildOrderStatsTenantMatch(tenant);
 
     const [
         totalOrders,
@@ -576,8 +632,9 @@ const getOrderStats = async () => {
         monthlySales,
         topSellingProducts,
     ] = await Promise.all([
-        Order.countDocuments(),
+        Order.countDocuments(orderTenantMatch),
         Order.aggregate([
+            ...(Object.keys(orderTenantMatch).length ? [{ $match: orderTenantMatch }] : []),
             {
                 $group: {
                     _id: "$status",
@@ -586,12 +643,12 @@ const getOrderStats = async () => {
                 },
             },
         ]),
-        Order.countDocuments({ createdAt: { $gte: startOfToday } }),
-        Order.countDocuments({ createdAt: { $gte: sevenDaysAgo } }),
-        Order.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-        Order.countDocuments({ createdAt: { $gte: startOfMonth } }),
+        Order.countDocuments({ ...orderTenantMatch, createdAt: { $gte: startOfToday } }),
+        Order.countDocuments({ ...orderTenantMatch, createdAt: { $gte: sevenDaysAgo } }),
+        Order.countDocuments({ ...orderTenantMatch, createdAt: { $gte: thirtyDaysAgo } }),
+        Order.countDocuments({ ...orderTenantMatch, createdAt: { $gte: startOfMonth } }),
         Order.aggregate([
-            { $match: { status: { $ne: ORDER_STATUS.CANCELLED } } },
+            { $match: { ...orderTenantMatch, status: { $ne: ORDER_STATUS.CANCELLED } } },
             {
                 $group: {
                     _id: null,
@@ -610,10 +667,10 @@ const getOrderStats = async () => {
                 },
             },
         ]),
-        getWeeklySalesData(),
-        getMonthlySalesData(),
+        getWeeklySalesData(tenant),
+        getMonthlySalesData(tenant),
         Order.aggregate([
-            { $match: { status: { $ne: ORDER_STATUS.CANCELLED } } },
+            { $match: { ...orderTenantMatch, status: { $ne: ORDER_STATUS.CANCELLED } } },
             { $unwind: "$items" },
             {
                 $group: {
@@ -657,10 +714,16 @@ const getOrderStats = async () => {
 /**
  * Payment & Transaction Analytics
  */
-const getPaymentStats = async () => {
+const getPaymentStats = async (tenant?: ITenantScope) => {
+    const tenantMatch = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
+    const orderTenantMatch = buildOrderStatsTenantMatch(tenant);
+
     const [totalPayments, paymentsByStatus, paymentMethodBreakdown] = await Promise.all([
-        Payment.countDocuments(),
+        Payment.countDocuments(tenantMatch),
         Payment.aggregate([
+            ...(Object.keys(tenantMatch).length ? [{ $match: tenantMatch }] : []),
             {
                 $group: {
                     _id: "$status",
@@ -670,7 +733,7 @@ const getPaymentStats = async () => {
             },
         ]),
         Order.aggregate([
-            { $match: { status: { $ne: ORDER_STATUS.CANCELLED } } },
+            { $match: { ...orderTenantMatch, status: { $ne: ORDER_STATUS.CANCELLED } } },
             {
                 $group: {
                     _id: "$paymentMethod",

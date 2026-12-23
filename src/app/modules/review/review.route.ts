@@ -21,7 +21,7 @@ router.get("/product/:productIdOrSlug", ReviewController.getProductReviews);
 
 router.get(
     "/",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     ReviewController.getAllReviews
 );
 

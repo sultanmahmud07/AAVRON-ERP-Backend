@@ -16,7 +16,9 @@ export const createUserTokens = (user: Partial<IUser>) => {
     const jwtPayload = {
         userId: user._id,
         email: user.email,
-        role: user.role
+        role: user.role,
+        vendor: user.vendor,
+        branch: user.branch,
     }
     const accessExpires = getNormalizedExpires(envVars.JWT_ACCESS_EXPIRES || "1d");
     const refreshExpires = getNormalizedExpires(envVars.JWT_REFRESH_EXPIRES || "30d");
@@ -48,7 +50,9 @@ export const createNewAccessTokenWithRefreshToken = async (refreshToken: string)
     const jwtPayload = {
         userId: isUserExist._id,
         email: isUserExist.email,
-        role: isUserExist.role
+        role: isUserExist.role,
+        vendor: isUserExist.vendor,
+        branch: isUserExist.branch,
     }
     const accessExpires = getNormalizedExpires(envVars.JWT_ACCESS_EXPIRES || "1d");
     const accessToken = generateToken(jwtPayload, envVars.JWT_ACCESS_SECRET, accessExpires)

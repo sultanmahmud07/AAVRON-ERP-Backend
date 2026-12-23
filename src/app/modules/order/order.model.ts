@@ -5,6 +5,8 @@ import { PAYMENT_STATUS } from "../payment/payment.interface";
 const orderItemSchema = new Schema<IOrderItem>(
     {
         product: { type: Schema.Types.ObjectId, ref: "Product" },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        branch: { type: Schema.Types.ObjectId, ref: "Branch" },
         name: { type: String, required: true },
         slug: { type: String },
         image: { type: String },
@@ -35,6 +37,10 @@ const orderSchema = new Schema<IOrder>(
     {
         orderNumber: { type: String, required: true, unique: true },
         user: { type: Schema.Types.ObjectId, ref: "User" },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        branch: { type: Schema.Types.ObjectId, ref: "Branch" },
+        vendors: [{ type: Schema.Types.ObjectId, ref: "Vendor" }],
+        branches: [{ type: Schema.Types.ObjectId, ref: "Branch" }],
         isGuest: { type: Boolean, default: false },
         deliveryZone: { type: String, default: "inside_dhaka" },
         items: { type: [orderItemSchema], required: true },

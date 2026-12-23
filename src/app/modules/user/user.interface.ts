@@ -3,6 +3,9 @@ import { Types } from "mongoose";
 export enum Role {
     SUPER_ADMIN = "SUPER_ADMIN",
     ADMIN = "ADMIN",
+    VENDOR = "VENDOR",
+    BRANCH_MANAGER = "BRANCH_MANAGER",
+    STAFF = "STAFF",
     USER = "USER",
 }
 
@@ -29,6 +32,9 @@ export interface IUser {
     isActive?: IsActive;
     isVerified?: boolean;
     role: Role;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
+    branches?: Types.ObjectId[];
     auths: IAuthProvider[];
     bookings?: Types.ObjectId[];
     guides?: Types.ObjectId[];

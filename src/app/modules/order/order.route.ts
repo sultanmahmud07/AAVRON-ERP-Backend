@@ -18,13 +18,13 @@ router.post(
 
 router.get(
     "/my-orders",
-    checkAuth(Role.USER, Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(...Object.values(Role)),
     OrderController.getUserOrders
 );
 
 router.get(
     "/",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     OrderController.getAllOrders
 );
 
@@ -36,7 +36,7 @@ router.get(
 
 router.patch(
     "/:id/status",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     validateRequest(updateOrderStatusZodSchema),
     OrderController.updateOrderStatus
 );

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { checkAuth } from "../../middlewares/checkAuth";
+import { optionalAuth } from "../../middlewares/optionalAuth";
 import { validateRequest } from "../../middlewares/validateRequest";
 import { Role } from "../user/user.interface";
 import { NewsletterController } from "./newsletter.controller";
@@ -10,12 +11,14 @@ const router = Router();
 // Public subscription endpoints
 router.post(
     "/subscribe",
+    optionalAuth,
     validateRequest(subscribeNewsletterZodSchema),
     NewsletterController.subscribe
 );
 
 router.post(
     "/",
+    optionalAuth,
     validateRequest(subscribeNewsletterZodSchema),
     NewsletterController.subscribe
 );
@@ -26,22 +29,22 @@ router.post(
     NewsletterController.unsubscribe
 );
 
-// Admin-only endpoints
+// Admin & Vendor/Branch manager endpoints
 router.get(
     "/stats",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     NewsletterController.getNewsletterStats
 );
 
 router.get(
     "/",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     NewsletterController.getAllSubscribers
 );
 
 router.delete(
     "/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     NewsletterController.deleteSubscriber
 );
 

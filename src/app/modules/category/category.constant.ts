@@ -1,1 +1,1 @@
-export const categorySearchableFields = ["name", "slug", "description", "tagline", "badge"];
+export const categorySearchableFields = ["name", "slug", "description", "tagline", "badge", "status"];

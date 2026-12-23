@@ -3,8 +3,8 @@ import { ICategory } from "./category.interface";
 
 const categorySchema = new Schema<ICategory>(
     {
-        name: { type: String, required: true, unique: true, trim: true },
-        slug: { type: String, required: true, unique: true, trim: true, lowercase: true },
+        name: { type: String, required: true, trim: true },
+        slug: { type: String, required: true, trim: true, lowercase: true },
         description: { type: String },
         image: { type: String },
         thumbnail: { type: String },
@@ -13,10 +13,17 @@ const categorySchema = new Schema<ICategory>(
         tagline: { type: String },
         badge: { type: String },
         startingPrice: { type: Number, default: 0 },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        branch: { type: Schema.Types.ObjectId, ref: "Branch" },
+        status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     },
     {
         timestamps: true,
     }
 );
+
+categorySchema.index({ vendor: 1, branch: 1, slug: 1 }, { unique: true });
+categorySchema.index({ vendor: 1, branch: 1, name: 1 }, { unique: true });
+categorySchema.index({ vendor: 1, branch: 1, status: 1 });
 
 export const Category = model<ICategory>("Category", categorySchema);

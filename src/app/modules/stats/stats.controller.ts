@@ -5,7 +5,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import { StatsService } from "./stats.service";
 
 const getDashboardOverview = catchAsync(async (req: Request, res: Response) => {
-    const stats = await StatsService.getDashboardOverview();
+    const stats = await StatsService.getDashboardOverview(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -15,7 +15,7 @@ const getDashboardOverview = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getWeeklySales = catchAsync(async (req: Request, res: Response) => {
-    const weeklySales = await StatsService.getWeeklySalesData();
+    const weeklySales = await StatsService.getWeeklySalesData(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -25,7 +25,7 @@ const getWeeklySales = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getMonthlySales = catchAsync(async (req: Request, res: Response) => {
-    const monthlySales = await StatsService.getMonthlySalesData();
+    const monthlySales = await StatsService.getMonthlySalesData(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -35,7 +35,7 @@ const getMonthlySales = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getUserStats = catchAsync(async (req: Request, res: Response) => {
-    const stats = await StatsService.getUserStats();
+    const stats = await StatsService.getUserStats(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -45,7 +45,7 @@ const getUserStats = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getProductStats = catchAsync(async (req: Request, res: Response) => {
-    const stats = await StatsService.getProductStats();
+    const stats = await StatsService.getProductStats(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -55,7 +55,7 @@ const getProductStats = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getOrderStats = catchAsync(async (req: Request, res: Response) => {
-    const stats = await StatsService.getOrderStats();
+    const stats = await StatsService.getOrderStats(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -65,7 +65,7 @@ const getOrderStats = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getPaymentStats = catchAsync(async (req: Request, res: Response) => {
-    const stats = await StatsService.getPaymentStats();
+    const stats = await StatsService.getPaymentStats(req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,

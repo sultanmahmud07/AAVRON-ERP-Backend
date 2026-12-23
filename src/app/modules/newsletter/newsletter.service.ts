@@ -3,12 +3,23 @@ import httpStatus from "http-status-codes";
 import AppError from "../../errorHelpers/AppError";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { sendEmail } from "../../utils/sendEmail";
+import {
+    buildTenantMongoFilter,
+    isPlatformAdminRole,
+    ITenantScope,
+    toObjectId,
+} from "../../utils/tenantScope";
 import { newsletterSearchableFields } from "./newsletter.constant";
 import { Newsletter } from "./newsletter.model";
 
-const subscribe = async (payload: { email: string; source?: string }) => {
+const subscribe = async (
+    payload: { email: string; source?: string; vendor?: string; branch?: string },
+    tenant?: ITenantScope
+) => {
     const email = payload.email.toLowerCase().trim();
     const source = payload.source || "website_footer";
+    const vendorId = toObjectId(payload.vendor) || tenant?.vendorId;
+    const branchId = toObjectId(payload.branch) || tenant?.branchId;
 
     let subscriber = await Newsletter.findOne({ email });
     let isNewSubscription = false;
@@ -25,6 +36,8 @@ const subscribe = async (payload: { email: string; source?: string }) => {
         // Re-subscribe previously unsubscribed email
         subscriber.isSubscribed = true;
         subscriber.source = source;
+        if (vendorId) subscriber.vendor = vendorId;
+        if (branchId) subscriber.branch = branchId;
         subscriber.subscribedAt = new Date();
         subscriber.unsubscribedAt = undefined;
         await subscriber.save();
@@ -34,6 +47,8 @@ const subscribe = async (payload: { email: string; source?: string }) => {
             email,
             isSubscribed: true,
             source,
+            ...(vendorId ? { vendor: vendorId } : {}),
+            ...(branchId ? { branch: branchId } : {}),
             subscribedAt: new Date(),
         });
         isNewSubscription = true;
@@ -76,8 +91,19 @@ const unsubscribe = async (email: string) => {
     return subscriber;
 };
 
-const getAllSubscribers = async (query: Record<string, string>) => {
-    const queryBuilder = new QueryBuilder(Newsletter.find(), query);
+const getAllSubscribers = async (query: Record<string, string>, tenant?: ITenantScope) => {
+    const baseFilter =
+        tenant && (!isPlatformAdminRole(tenant.role) || tenant.vendorId || tenant.branchId)
+            ? buildTenantMongoFilter(tenant, { allowUnassignedBranchForVendor: true })
+            : {};
+
+    const cleanQuery = { ...query };
+    delete cleanQuery.vendor;
+    delete cleanQuery.vendorId;
+    delete cleanQuery.branch;
+    delete cleanQuery.branchId;
+
+    const queryBuilder = new QueryBuilder(Newsletter.find(baseFilter), cleanQuery);
 
     const subscribersQuery = queryBuilder
         .search(newsletterSearchableFields)

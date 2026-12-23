@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { AuthRoutes } from "../modules/auth/auth.route";
 import { BlogRoutes } from "../modules/blog/blog.route";
+import { BranchRoutes } from "../modules/branch/branch.route";
 import { CategoryRoutes } from "../modules/category/category.route";
 import { ContactRoutes } from "../modules/contact/contact.route";
 import { NewsletterRoutes } from "../modules/newsletter/newsletter.route";
@@ -11,6 +12,7 @@ import { ProductRoutes } from "../modules/product/product.route";
 import { ReviewRoutes } from "../modules/review/review.route";
 import { StatsRoutes } from "../modules/stats/stats.route";
 import { UserRoutes } from "../modules/user/user.route";
+import { VendorRoutes } from "../modules/vendor/vendor.route";
 
 export const router = Router();
 
@@ -22,6 +24,14 @@ const moduleRoutes = [
     {
         path: "/auth",
         route: AuthRoutes,
+    },
+    {
+        path: "/vendor",
+        route: VendorRoutes,
+    },
+    {
+        path: "/branch",
+        route: BranchRoutes,
     },
     {
         path: "/category",

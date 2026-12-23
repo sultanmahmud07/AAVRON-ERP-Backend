@@ -32,7 +32,7 @@ const startServer = async (): Promise<boolean> => {
 
 (async () => {
     try {
-        await connectRedis();
+        // await connectRedis();
     } catch (redisErr) {
         console.error("Redis connection warning:", redisErr);
     }

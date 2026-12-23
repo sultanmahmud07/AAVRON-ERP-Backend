@@ -16,6 +16,8 @@ export enum PAYMENT_METHOD {
 
 export interface IOrderItem {
     product: Types.ObjectId | string;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
     name: string;
     slug?: string;
     image?: string;
@@ -44,6 +46,10 @@ export interface IShippingAddress {
 export interface IOrder {
     orderNumber: string;
     user?: Types.ObjectId;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
+    vendors?: Types.ObjectId[];
+    branches?: Types.ObjectId[];
     isGuest?: boolean;
     deliveryZone?: "inside_dhaka" | "outside_dhaka" | string;
     items: IOrderItem[];

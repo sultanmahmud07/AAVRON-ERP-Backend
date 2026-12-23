@@ -61,8 +61,7 @@ const formatProductPayload = (body: any, files?: Express.Multer.File[]): Partial
 const createProduct = catchAsync(async (req: Request, res: Response) => {
     const files = req.files as Express.Multer.File[];
     const payload = formatProductPayload(req.body, files) as IProduct;
-    console.log(payload)
-    const result = await ProductService.createProduct(payload);
+    const result = await ProductService.createProduct(payload, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.CREATED,
         success: true,
@@ -73,7 +72,10 @@ const createProduct = catchAsync(async (req: Request, res: Response) => {
 
 const getAllProducts = catchAsync(async (req: Request, res: Response) => {
     const query = req.query;
-    const result = await ProductService.getAllProducts(query as Record<string, string>);
+    const result = await ProductService.getAllProducts(
+        query as Record<string, string>,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -85,7 +87,7 @@ const getAllProducts = catchAsync(async (req: Request, res: Response) => {
 
 const getSingleProduct = catchAsync(async (req: Request, res: Response) => {
     const slug = req.params.slug;
-    const result = await ProductService.getSingleProduct(slug);
+    const result = await ProductService.getSingleProduct(slug, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -97,7 +99,7 @@ const getSingleProduct = catchAsync(async (req: Request, res: Response) => {
 const getRelatedProducts = catchAsync(async (req: Request, res: Response) => {
     const slug = req.params.slug;
     const limit = Number(req.query.limit) || 4;
-    const result = await ProductService.getRelatedProducts(slug, limit);
+    const result = await ProductService.getRelatedProducts(slug, limit, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -110,7 +112,7 @@ const updateProduct = catchAsync(async (req: Request, res: Response) => {
     const files = req.files as Express.Multer.File[];
     const payload = formatProductPayload(req.body, files);
 
-    const result = await ProductService.updateProduct(req.params.id, payload);
+    const result = await ProductService.updateProduct(req.params.id, payload, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -121,7 +123,7 @@ const updateProduct = catchAsync(async (req: Request, res: Response) => {
 
 const deleteProduct = catchAsync(async (req: Request, res: Response) => {
     const { id } = req.params;
-    const result = await ProductService.deleteProduct(id);
+    const result = await ProductService.deleteProduct(id, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,

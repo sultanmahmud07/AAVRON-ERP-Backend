@@ -32,7 +32,13 @@ export const createUserZodSchema = z.object({
     address: z
         .string({ invalid_type_error: "Address must be string" })
         .max(200, { message: "Address cannot exceed 200 characters." })
-        .optional()
+        .optional(),
+    role: z
+        .enum(Object.values(Role) as [string, ...string[]])
+        .optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
+    branches: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID")).optional()
 })
 export const updateUserZodSchema = z.object({
     name: z
@@ -46,9 +52,11 @@ export const updateUserZodSchema = z.object({
         })
         .optional(),
     role: z
-        // .enum(["ADMIN", "GUIDE", "USER", "SUPER_ADMIN"])
-        .enum(Object.values(Role) as [string])
+        .enum(Object.values(Role) as [string, ...string[]])
         .optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").nullable().optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").nullable().optional(),
+    branches: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID")).optional(),
     isActive: z
         .enum(Object.values(IsActive) as [string])
         .optional(),

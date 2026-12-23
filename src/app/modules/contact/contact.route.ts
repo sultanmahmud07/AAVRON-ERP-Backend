@@ -23,29 +23,29 @@ router.post(
     ContactController.createContact
 );
 
-// Admin-only endpoints
+// Admin & Vendor/Branch manager endpoints
 router.get(
     "/",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     ContactController.getAllContacts
 );
 
 router.get(
     "/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     ContactController.getSingleContact
 );
 
 router.patch(
     "/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     validateRequest(updateContactZodSchema),
     ContactController.updateContact
 );
 
 router.delete(
     "/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
     ContactController.deleteContact
 );
 

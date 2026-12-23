@@ -6,6 +6,7 @@ import AppError from "../errorHelpers/AppError";
 import { IsActive } from "../modules/user/user.interface";
 import { User } from "../modules/user/user.model";
 import { verifyToken } from "../utils/jwt";
+import { extractTenantInput, resolveTenantScope } from "../utils/tenantScope";
 
 export const checkAuth = (...authRoles: string[]) => async (req: Request, res: Response, next: NextFunction) => {
 
@@ -38,7 +39,18 @@ export const checkAuth = (...authRoles: string[]) => async (req: Request, res: R
         if (!authRoles.includes(verifiedToken.role)) {
             throw new AppError(403, "You are not permitted to view this route!!!")
         }
-        req.user = verifiedToken
+
+        const enrichedUser: JwtPayload = {
+            ...verifiedToken,
+            vendor: isUserExist.vendor ? String(isUserExist.vendor) : verifiedToken.vendor,
+            branch: isUserExist.branch ? String(isUserExist.branch) : verifiedToken.branch,
+            branches: Array.isArray(isUserExist.branches)
+                ? isUserExist.branches.map((b) => String(b))
+                : verifiedToken.branches,
+        };
+
+        req.user = enrichedUser;
+        req.tenant = resolveTenantScope(enrichedUser, extractTenantInput(req));
         next()
 
     } catch (error) {

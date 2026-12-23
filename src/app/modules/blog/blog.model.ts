@@ -19,6 +19,8 @@ const blogSchema = new Schema<IBlog>(
     focusingKeyword: { type: String },
     content: { type: String, required: true },
     author: { type: Schema.Types.ObjectId, ref: "User" },
+    vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+    branch: { type: Schema.Types.ObjectId, ref: "Branch" },
     thumbnail: String,
     views: { type: Number, default: 0 },
     isPublished: { type: Boolean, default: true },

@@ -20,4 +20,20 @@ export const cleanLegacyIndexes = async () => {
         // eslint-disable-next-line no-console
         console.error("Legacy index cleanup error (safe to ignore):", error);
     }
+    const categoryCollection = mongoose.connection.collection("categories");
+    const productCollection = mongoose.connection.collection("products");
+
+    for (const indexName of ["name_1", "slug_1"]) {
+        try {
+            await categoryCollection.dropIndex(indexName);
+        } catch {
+            // Index does not exist or already dropped
+        }
+    }
+
+    try {
+        await productCollection.dropIndex("slug_1");
+    } catch {
+        // Index does not exist or already dropped
+    }
 };

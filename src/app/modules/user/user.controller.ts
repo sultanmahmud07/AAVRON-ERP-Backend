@@ -34,7 +34,7 @@ const updateUser = catchAsync(async (req: Request, res: Response, next: NextFunc
 
 const getAllUsers = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     const query = req.query;
-    const result = await UserServices.getAllUsers(query as Record<string, string>);
+    const result = await UserServices.getAllUsers(query as Record<string, string>, req.tenant);
 
     sendResponse(res, {
         success: true,

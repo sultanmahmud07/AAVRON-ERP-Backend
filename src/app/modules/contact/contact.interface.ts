@@ -26,6 +26,8 @@ export interface IContact {
     status?: CONTACT_STATUS;
     adminNotes?: string;
     user?: Types.ObjectId;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }

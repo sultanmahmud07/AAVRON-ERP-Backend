@@ -3,6 +3,8 @@ import { ORDER_STATUS, PAYMENT_METHOD } from "./order.interface";
 
 const orderItemZodSchema = z.object({
     product: z.string().optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
     name: z.string().min(1, "Product name is required"),
     slug: z.string().optional(),
     image: z.string().optional(),
@@ -42,6 +44,8 @@ const shippingAddressZodSchema = z.object({
 );
 
 export const createOrderZodSchema = z.object({
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
     items: z.array(orderItemZodSchema).min(1, "At least one item is required in your bag"),
     shippingAddress: shippingAddressZodSchema,
     deliveryZone: z.string().optional(),

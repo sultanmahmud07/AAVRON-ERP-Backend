@@ -11,6 +11,8 @@ export enum PAYMENT_STATUS {
 
 export interface IPayment {
     order: Types.ObjectId;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
     transactionId: string;
     amount: number;
     paymentGatewayData?: any;

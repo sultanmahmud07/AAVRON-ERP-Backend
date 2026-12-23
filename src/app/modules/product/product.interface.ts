@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { IReview } from "../review/review.interface";
 
 export interface IProductColor {
@@ -10,12 +11,16 @@ export interface IProduct {
     slug: string;
     name: string;
     subtitle?: string;
+    sku?: string;
     description?: string;
     shortDescription?: string;
     price: number;
     compareAtPrice?: number;
     category?: string;
     categorySlug?: string;
+    vendor?: Types.ObjectId;
+    branch?: Types.ObjectId;
+    status?: "Active" | "Inactive";
     images: string[];
     colors?: IProductColor[];
     sizes?: string[];

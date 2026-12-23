@@ -12,7 +12,7 @@ const productColorSchema = new Schema<IProductColor>(
 const productSchema = new Schema<IProduct>(
     {
         name: { type: String, required: true, trim: true },
-        slug: { type: String, required: true, unique: true, trim: true, lowercase: true },
+        slug: { type: String, required: true, trim: true, lowercase: true },
         subtitle: { type: String },
         description: { type: String },
         shortDescription: { type: String },
@@ -24,6 +24,10 @@ const productSchema = new Schema<IProduct>(
         colors: { type: [productColorSchema], default: [] },
         sizes: { type: [String], default: [] },
         stock: { type: Number, required: true, default: 0, min: 0 },
+        sku: { type: String, trim: true },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        branch: { type: Schema.Types.ObjectId, ref: "Branch" },
+        status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
         rating: { type: Number, default: 0, min: 0, max: 5 },
         reviewCount: { type: Number, default: 0, min: 0 },
         tags: { type: [String], default: [] },
@@ -37,6 +41,10 @@ const productSchema = new Schema<IProduct>(
     },
     { timestamps: true, suppressReservedKeysWarning: true }
 );
+
+productSchema.index({ vendor: 1, branch: 1, slug: 1 }, { unique: true });
+productSchema.index({ vendor: 1, branch: 1, status: 1 });
+productSchema.index({ vendor: 1, categorySlug: 1 });
 
 productSchema.index({ categorySlug: 1 });
 productSchema.index({ isNew: 1 });

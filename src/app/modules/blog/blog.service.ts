@@ -1,4 +1,10 @@
 
+import {
+    assertDocumentTenantAccess,
+    buildTenantMongoFilter,
+    isTenantManagerRole,
+    ITenantScope,
+} from "../../utils/tenantScope";
 import { deleteImageFromCLoudinary } from "../../config/cloudinary.config";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { blogSearchableFields } from "./blog.constant";
@@ -16,8 +22,17 @@ const createBlog = async (payload: IBlog) => {
     return blog;
 };
 
-const getAllBlog = async (query: Record<string, string>) => {
-    const queryBuilder = new QueryBuilder(Blog.find(), query)
+const getAllBlog = async (query: Record<string, string>, tenant?: ITenantScope) => {
+    const tenantFilter = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
+    const cleanQuery = { ...query };
+    delete cleanQuery.vendor;
+    delete cleanQuery.vendorId;
+    delete cleanQuery.branch;
+    delete cleanQuery.branchId;
+
+    const queryBuilder = new QueryBuilder(Blog.find(tenantFilter), cleanQuery)
 
     const blogs = await queryBuilder
         .search(blogSearchableFields)
@@ -50,11 +65,14 @@ const getSingleBlog = async (slug: string) => {
     }
 };
 
-const updateBlog = async (id: string, payload: Partial<IBlog>) => {
+const updateBlog = async (id: string, payload: Partial<IBlog>, tenant?: ITenantScope) => {
     const existingBlog = await Blog.findById(id);
 
     if (!existingBlog) {
         throw new Error("Blog not found.");
+    }
+    if (isTenantManagerRole(tenant?.role)) {
+        assertDocumentTenantAccess(existingBlog, tenant, "Blog");
     }
     const duplicateBlog = await Blog.findOne({
         name: payload.slug,
@@ -71,10 +89,13 @@ const updateBlog = async (id: string, payload: Partial<IBlog>) => {
     return updatedBlog;
 };
 
-const deleteBlog = async (id: string) => {
+const deleteBlog = async (id: string, tenant?: ITenantScope) => {
     const existingBlog = await Blog.findById(id);
     if (!existingBlog) {
         throw new Error("Blog not found.");
+    }
+    if (isTenantManagerRole(tenant?.role)) {
+        assertDocumentTenantAccess(existingBlog, tenant, "Blog");
     }
     if (existingBlog.thumbnail) {
         await deleteImageFromCLoudinary(existingBlog.thumbnail)

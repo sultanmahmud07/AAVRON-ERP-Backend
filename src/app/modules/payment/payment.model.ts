@@ -8,6 +8,14 @@ const paymentSchema = new Schema<IPayment>(
             ref: "Order",
             required: true,
         },
+        vendor: {
+            type: Schema.Types.ObjectId,
+            ref: "Vendor",
+        },
+        branch: {
+            type: Schema.Types.ObjectId,
+            ref: "Branch",
+        },
         transactionId: {
             type: String,
             required: true,

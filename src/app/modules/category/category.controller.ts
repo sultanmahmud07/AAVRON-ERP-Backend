@@ -39,7 +39,7 @@ const formatCategoryPayload = (body: any, file?: Express.Multer.File): ICategory
 
 const createCategory = catchAsync(async (req: Request, res: Response) => {
     const payload = formatCategoryPayload(req.body, req.file);
-    const result = await CategoryService.createCategory(payload);
+    const result = await CategoryService.createCategory(payload, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.CREATED,
         success: true,
@@ -50,7 +50,10 @@ const createCategory = catchAsync(async (req: Request, res: Response) => {
 
 const getAllCategories = catchAsync(async (req: Request, res: Response) => {
     const query = req.query;
-    const result = await CategoryService.getAllCategory(query as Record<string, string>);
+    const result = await CategoryService.getAllCategory(
+        query as Record<string, string>,
+        req.tenant
+    );
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -62,7 +65,7 @@ const getAllCategories = catchAsync(async (req: Request, res: Response) => {
 
 const getSingleCategory = catchAsync(async (req: Request, res: Response) => {
     const slug = req.params.slug;
-    const result = await CategoryService.getSingleCategory(slug);
+    const result = await CategoryService.getSingleCategory(slug, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -75,7 +78,7 @@ const updateCategory = catchAsync(async (req: Request, res: Response) => {
     const id = req.params.id;
     const payload = formatCategoryPayload(req.body, req.file);
 
-    const result = await CategoryService.updateCategory(id, payload);
+    const result = await CategoryService.updateCategory(id, payload, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,
@@ -85,7 +88,7 @@ const updateCategory = catchAsync(async (req: Request, res: Response) => {
 });
 
 const deleteCategory = catchAsync(async (req: Request, res: Response) => {
-    const result = await CategoryService.deleteCategory(req.params.id);
+    const result = await CategoryService.deleteCategory(req.params.id, req.tenant);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,

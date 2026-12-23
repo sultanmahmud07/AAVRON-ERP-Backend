@@ -3,6 +3,12 @@ import httpStatus from "http-status-codes";
 import { Types } from "mongoose";
 import AppError from "../../errorHelpers/AppError";
 import { QueryBuilder } from "../../utils/QueryBuilder";
+import {
+    assertDocumentTenantAccess,
+    buildTenantMongoFilter,
+    isTenantManagerRole,
+    ITenantScope,
+} from "../../utils/tenantScope";
 import { Order } from "../order/order.model";
 import { Product } from "../product/product.model";
 import { User } from "../user/user.model";
@@ -93,6 +99,8 @@ const createReview = async (payload: any, userId?: string) => {
 
     const reviewData: Partial<IReview> = {
         product: product._id,
+        ...(product.vendor ? { vendor: product.vendor } : {}),
+        ...(product.branch ? { branch: product.branch } : {}),
         userName: reviewerName,
         userEmail: reviewerEmail,
         rating: Number(payload.rating),
@@ -171,10 +179,23 @@ const getProductReviews = async (productIdentifier: string, query: Record<string
     };
 };
 
-const getAllReviews = async (query: Record<string, string>) => {
+const getAllReviews = async (query: Record<string, string>, tenant?: ITenantScope) => {
+    const tenantFilter = buildTenantMongoFilter(tenant, {
+        allowUnassignedBranchForVendor: true,
+    });
+
+    const cleanQuery = { ...query };
+    delete cleanQuery.vendor;
+    delete cleanQuery.vendorId;
+    delete cleanQuery.branch;
+    delete cleanQuery.branchId;
+
     const queryBuilder = new QueryBuilder(
-        Review.find().populate("product", "name slug images price"),
-        query
+        Review.find(tenantFilter)
+            .populate("product", "name slug images price vendor branch")
+            .populate("vendor", "name slug shortName")
+            .populate("branch", "branchName branchCode"),
+        cleanQuery
     );
 
     const reviewsQuery = queryBuilder
@@ -192,7 +213,13 @@ const getAllReviews = async (query: Record<string, string>) => {
     return { data, meta };
 };
 
-const updateReview = async (id: string, payload: Partial<IReview>, userId?: string, isAdmin = false) => {
+const updateReview = async (
+    id: string,
+    payload: Partial<IReview>,
+    userId?: string,
+    isAdmin = false,
+    tenant?: ITenantScope
+) => {
     const filter: Record<string, any> = { _id: id };
     if (!isAdmin && userId) {
         filter.user = userId;
@@ -201,6 +228,10 @@ const updateReview = async (id: string, payload: Partial<IReview>, userId?: stri
     const review = await Review.findOne(filter);
     if (!review) {
         throw new AppError(httpStatus.NOT_FOUND, "Review not found or unauthorized to edit.");
+    }
+
+    if (isTenantManagerRole(tenant?.role)) {
+        assertDocumentTenantAccess(review, tenant, "Review");
     }
 
     const updatedReview = await Review.findByIdAndUpdate(id, payload, {
@@ -215,7 +246,12 @@ const updateReview = async (id: string, payload: Partial<IReview>, userId?: stri
     return updatedReview;
 };
 
-const deleteReview = async (id: string, userId?: string, isAdmin = false) => {
+const deleteReview = async (
+    id: string,
+    userId?: string,
+    isAdmin = false,
+    tenant?: ITenantScope
+) => {
     const filter: Record<string, any> = { _id: id };
     if (!isAdmin && userId) {
         filter.user = userId;
@@ -224,6 +260,10 @@ const deleteReview = async (id: string, userId?: string, isAdmin = false) => {
     const review = await Review.findOne(filter);
     if (!review) {
         throw new AppError(httpStatus.NOT_FOUND, "Review not found or unauthorized to delete.");
+    }
+
+    if (isTenantManagerRole(tenant?.role)) {
+        assertDocumentTenantAccess(review, tenant, "Review");
     }
 
     await Review.findByIdAndDelete(id);
