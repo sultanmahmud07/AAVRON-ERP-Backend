@@ -6,7 +6,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isTenantManagerRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -16,6 +15,23 @@ import { Review } from "../review/review.model";
 import { productSearchableFields } from "./product.constant";
 import { IProduct } from "./product.interface";
 import { Product } from "./product.model";
+
+const slugify = (value: string) =>
+    value
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .replace(/[\s_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+const cleanOptionalObjectIds = (payload: Record<string, any>) => {
+    const refKeys = ["brand", "warehouse", "branch", "vendor"] as const;
+    for (const key of refKeys) {
+        if (payload[key] === "" || payload[key] === null) {
+            Reflect.deleteProperty(payload, key);
+        }
+    }
+};
 
 const resolveProductTenant = async (payload: Partial<IProduct>, tenant?: ITenantScope) => {
     let vendorId = tenant?.isPlatformAdmin
@@ -37,7 +53,7 @@ const resolveProductTenant = async (payload: Partial<IProduct>, tenant?: ITenant
         vendorId = vendorId || branch.vendor;
     }
 
-    if (isTenantManagerRole(tenant?.role) && !vendorId) {
+    if (!vendorId) {
         throw new AppError(
             httpStatus.BAD_REQUEST,
             "Company/Vendor context is required to manage products."
@@ -49,9 +65,27 @@ const resolveProductTenant = async (payload: Partial<IProduct>, tenant?: ITenant
 
 const createProduct = async (payload: IProduct, tenant?: ITenantScope) => {
     const { vendorId, branchId } = await resolveProductTenant(payload, tenant);
+    const sanitized: Record<string, any> = { ...payload };
+    cleanOptionalObjectIds(sanitized);
+
+    const slug = slugify(sanitized.slug || sanitized.name || "");
+    if (!slug) {
+        throw new AppError(httpStatus.BAD_REQUEST, "Valid product name or slug is required.");
+    }
+    sanitized.slug = slug;
+
+    if (sanitized.category && !sanitized.categorySlug) {
+        sanitized.categorySlug = slugify(sanitized.category);
+    }
+    if (sanitized.subcategory && !sanitized.subcategorySlug) {
+        sanitized.subcategorySlug = slugify(sanitized.subcategory);
+    }
+    if (!sanitized.sku) {
+        sanitized.sku = Math.floor(100000 + Math.random() * 900000).toString();
+    }
 
     const dupFilter: Record<string, any> = {
-        $or: [{ slug: payload.slug }, { name: payload.name }],
+        $or: [{ slug }, { name: sanitized.name?.trim() }],
     };
     if (vendorId) dupFilter.vendor = vendorId;
     else dupFilter.vendor = { $exists: false };
@@ -67,15 +101,20 @@ const createProduct = async (payload: IProduct, tenant?: ITenantScope) => {
         );
     }
 
-    payload.rating = 0;
-    payload.reviewCount = 0;
+    sanitized.rating = 0;
+    sanitized.reviewCount = 0;
 
-    const product = await Product.create({
-        ...payload,
+    const created = await Product.create({
+        ...sanitized,
         ...(vendorId ? { vendor: vendorId } : {}),
         ...(branchId ? { branch: branchId } : {}),
     });
-    return product;
+
+    return Product.findById(created._id)
+        .populate("vendor", "name slug shortName")
+        .populate("branch", "branchName branchCode")
+        .populate("brand", "name slug logo")
+        .populate("warehouse", "warehouseCode name");
 };
 
 const getAllProducts = async (query: Record<string, string>, tenant?: ITenantScope) => {
@@ -85,6 +124,10 @@ const getAllProducts = async (query: Record<string, string>, tenant?: ITenantSco
     delete filterQuery.branch;
     delete filterQuery.branchId;
 
+    const { startDate, endDate } = filterQuery;
+    delete filterQuery.startDate;
+    delete filterQuery.endDate;
+
     // Convert boolean query params
     if (filterQuery.isNew !== undefined) {
         filterQuery.isNew = filterQuery.isNew === "true" || filterQuery.isNew === true;
@@ -93,7 +136,8 @@ const getAllProducts = async (query: Record<string, string>, tenant?: ITenantSco
         filterQuery.isTrending = filterQuery.isTrending === "true" || filterQuery.isTrending === true;
     }
     if (filterQuery.isBestSeller !== undefined) {
-        filterQuery.isBestSeller = filterQuery.isBestSeller === "true" || filterQuery.isBestSeller === true;
+        filterQuery.isBestSeller =
+            filterQuery.isBestSeller === "true" || filterQuery.isBestSeller === true;
     }
     if (filterQuery.isFeatured !== undefined) {
         filterQuery.isFeatured = filterQuery.isFeatured === "true" || filterQuery.isFeatured === true;
@@ -114,24 +158,46 @@ const getAllProducts = async (query: Record<string, string>, tenant?: ITenantSco
 
     // Handle sizes filter (e.g. sizes=M or sizes=M,L)
     if (filterQuery.sizes) {
-        const sizesArray = typeof filterQuery.sizes === "string" ? filterQuery.sizes.split(",") : filterQuery.sizes;
+        const sizesArray =
+            typeof filterQuery.sizes === "string" ? filterQuery.sizes.split(",") : filterQuery.sizes;
         filterQuery.sizes = { $in: sizesArray };
     }
 
     // Handle tags filter (e.g. tags=Heavyweight or tags=Heavyweight,Monogram)
     if (filterQuery.tags) {
-        const tagsArray = typeof filterQuery.tags === "string" ? filterQuery.tags.split(",") : filterQuery.tags;
+        const tagsArray =
+            typeof filterQuery.tags === "string" ? filterQuery.tags.split(",") : filterQuery.tags;
         filterQuery.tags = { $in: tagsArray };
     }
 
-    const tenantFilter = buildTenantMongoFilter(tenant, {
+    const tenantFilter: Record<string, any> = buildTenantMongoFilter(tenant, {
         allowUnassignedBranchForVendor: true,
     });
+
+    if (startDate || endDate) {
+        const createdAtFilter: Record<string, Date> = {};
+        if (startDate) {
+            const parsedStart = new Date(startDate);
+            if (!Number.isNaN(parsedStart.getTime())) createdAtFilter.$gte = parsedStart;
+        }
+        if (endDate) {
+            const parsedEnd = new Date(endDate);
+            if (!Number.isNaN(parsedEnd.getTime())) {
+                parsedEnd.setHours(23, 59, 59, 999);
+                createdAtFilter.$lte = parsedEnd;
+            }
+        }
+        if (Object.keys(createdAtFilter).length > 0) {
+            tenantFilter.createdAt = createdAtFilter;
+        }
+    }
 
     const queryBuilder = new QueryBuilder(
         Product.find(tenantFilter)
             .populate("vendor", "name slug shortName")
-            .populate("branch", "branchName branchCode"),
+            .populate("branch", "branchName branchCode")
+            .populate("brand", "name slug logo")
+            .populate("warehouse", "warehouseCode name"),
         filterQuery
     );
 
@@ -142,14 +208,11 @@ const getAllProducts = async (query: Record<string, string>, tenant?: ITenantSco
         .fields()
         .paginate();
 
-    const [data, meta] = await Promise.all([
-        productQuery.build(),
-        queryBuilder.getMeta()
-    ]);
+    const [data, meta] = await Promise.all([productQuery.build(), queryBuilder.getMeta()]);
 
     return {
         data,
-        meta
+        meta,
     };
 };
 
@@ -163,9 +226,13 @@ const getSingleProduct = async (slugOrId: string, tenant?: ITenantScope) => {
         ? await Product.findOne({ ...tenantFilter, $or: [{ _id: slugOrId }, { slug: slugOrId }] })
             .populate("vendor", "name slug shortName")
             .populate("branch", "branchName branchCode")
+            .populate("brand", "name slug logo")
+            .populate("warehouse", "warehouseCode name")
         : await Product.findOne({ ...tenantFilter, slug: slugOrId })
             .populate("vendor", "name slug shortName")
-            .populate("branch", "branchName branchCode");
+            .populate("branch", "branchName branchCode")
+            .populate("brand", "name slug logo")
+            .populate("warehouse", "warehouseCode name");
 
     if (!product) {
         throw new AppError(httpStatus.NOT_FOUND, "Product not found");
@@ -201,9 +268,10 @@ const getSingleProduct = async (slugOrId: string, tenant?: ITenantScope) => {
 
     // Live real reviews calculation
     const liveReviewCount = reviews.length;
-    const liveAvgRating = liveReviewCount > 0
-        ? Math.round((reviews.reduce((acc, r) => acc + r.rating, 0) / liveReviewCount) * 10) / 10
-        : 0;
+    const liveAvgRating =
+        liveReviewCount > 0
+            ? Math.round((reviews.reduce((acc, r) => acc + r.rating, 0) / liveReviewCount) * 10) / 10
+            : 0;
 
     productObj.rating = liveAvgRating;
     productObj.reviewCount = liveReviewCount;
@@ -226,18 +294,18 @@ const getRelatedProducts = async (slug: string, limit = 4, tenant?: ITenantScope
 
     const relatedFilter: Record<string, any> = {
         slug: { $ne: slug },
+        status: "Active",
         $or: [
             { categorySlug: currentProduct.categorySlug },
             { category: currentProduct.category },
-            { tags: { $in: currentProduct.tags || [] } }
-        ]
+            { tags: { $in: currentProduct.tags || [] } },
+        ],
     };
     if (currentProduct.vendor) {
         relatedFilter.vendor = currentProduct.vendor;
     }
 
     const relatedProducts = await Product.find(relatedFilter).limit(Number(limit));
-
     return relatedProducts;
 };
 
@@ -249,51 +317,96 @@ const updateProduct = async (id: string, payload: Partial<IProduct>, tenant?: IT
 
     assertDocumentTenantAccess(existingProduct, tenant, "Product");
 
+    const sanitized: Record<string, any> = { ...payload };
     // rating and reviewCount are strictly derived from real reviews
-    delete payload.rating;
-    delete payload.reviewCount;
+    delete sanitized.rating;
+    delete sanitized.reviewCount;
 
-    const effectiveVendor = existingProduct.vendor || toObjectId(payload.vendor) || tenant?.vendorId;
+    const unsetFields: Record<string, 1> = {};
+    for (const refKey of ["brand", "warehouse", "branch"] as const) {
+        if (sanitized[refKey] === "") {
+            Reflect.deleteProperty(sanitized, refKey);
+            unsetFields[refKey] = 1;
+        }
+    }
+
+    if (sanitized.slug) {
+        sanitized.slug = slugify(sanitized.slug);
+    } else if (sanitized.name && !existingProduct.slug) {
+        sanitized.slug = slugify(sanitized.name);
+    }
+
+    if (sanitized.category && !sanitized.categorySlug) {
+        sanitized.categorySlug = slugify(sanitized.category);
+    }
+    if (sanitized.subcategory && !sanitized.subcategorySlug) {
+        sanitized.subcategorySlug = slugify(sanitized.subcategory);
+    }
+
+    const effectiveVendor =
+        existingProduct.vendor || toObjectId(sanitized.vendor) || tenant?.vendorId;
     const effectiveBranch =
-        toObjectId(payload.branch) || existingProduct.branch || tenant?.branchId;
+        toObjectId(sanitized.branch) || existingProduct.branch || tenant?.branchId;
 
     // Handle slug or name collisions within same vendor/branch
-    if (payload.slug || payload.name) {
+    if (sanitized.slug || sanitized.name) {
         const duplicate = await Product.findOne({
             _id: { $ne: id },
             ...(effectiveVendor ? { vendor: effectiveVendor } : { vendor: { $exists: false } }),
             ...(effectiveBranch ? { branch: effectiveBranch } : { branch: { $exists: false } }),
             $or: [
-                ...(payload.slug ? [{ slug: payload.slug }] : []),
-                ...(payload.name ? [{ name: payload.name }] : [])
-            ]
+                ...(sanitized.slug ? [{ slug: sanitized.slug }] : []),
+                ...(sanitized.name ? [{ name: sanitized.name }] : []),
+            ],
         });
         if (duplicate) {
-            throw new AppError(httpStatus.BAD_REQUEST, "Another product with this name or slug already exists.");
+            throw new AppError(
+                httpStatus.BAD_REQUEST,
+                "Another product with this name or slug already exists."
+            );
         }
     }
 
+    const isOrderedImages = Boolean(sanitized._orderedImages);
+    delete sanitized._orderedImages;
+
     let finalImages = existingProduct.images || [];
 
-    // Add new images
-    if (payload.images && payload.images.length > 0) {
-        finalImages = [...finalImages, ...payload.images];
+    if (isOrderedImages) {
+        finalImages = Array.from(
+            new Set(Array.isArray(sanitized.images) ? sanitized.images : [])
+        );
+    } else if (sanitized.images && Array.isArray(sanitized.images)) {
+        // Add newly uploaded or explicitly kept images without losing existing ones
+        const merged = [...finalImages, ...sanitized.images];
+        finalImages = Array.from(new Set(merged));
     }
 
     // Delete requested images
-    if (payload.deleteImages && payload.deleteImages.length > 0) {
-        finalImages = finalImages.filter(img => !payload.deleteImages?.includes(img));
+    if (sanitized.deleteImages && sanitized.deleteImages.length > 0) {
+        finalImages = finalImages.filter((img) => !sanitized.deleteImages?.includes(img));
         await Promise.all(
-            payload.deleteImages.map(url => deleteImageFromCLoudinary(url).catch(() => null))
+            sanitized.deleteImages.map((url: string) =>
+                deleteImageFromCLoudinary(url).catch(() => null)
+            )
         );
     }
+    delete sanitized.deleteImages;
+    sanitized.images = finalImages;
 
-    payload.images = finalImages;
+    const updateQuery: Record<string, any> = { ...sanitized };
+    if (Object.keys(unsetFields).length > 0) {
+        updateQuery.$unset = unsetFields;
+    }
 
-    const updatedProduct = await Product.findByIdAndUpdate(id, payload, {
+    const updatedProduct = await Product.findByIdAndUpdate(id, updateQuery, {
         new: true,
-        runValidators: true
-    });
+        runValidators: true,
+    })
+        .populate("vendor", "name slug shortName")
+        .populate("branch", "branchName branchCode")
+        .populate("brand", "name slug logo")
+        .populate("warehouse", "warehouseCode name");
 
     return updatedProduct;
 };
@@ -306,9 +419,13 @@ const deleteProduct = async (id: string, tenant?: ITenantScope) => {
 
     assertDocumentTenantAccess(existingProduct, tenant, "Product");
 
-    if (existingProduct.images && Array.isArray(existingProduct.images) && existingProduct.images.length > 0) {
+    if (
+        existingProduct.images &&
+        Array.isArray(existingProduct.images) &&
+        existingProduct.images.length > 0
+    ) {
         await Promise.all(
-            existingProduct.images.map(url => deleteImageFromCLoudinary(url).catch(() => null))
+            existingProduct.images.map((url) => deleteImageFromCLoudinary(url).catch(() => null))
         );
     }
 

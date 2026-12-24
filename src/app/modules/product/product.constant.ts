@@ -2,17 +2,29 @@ export const productSearchableFields = [
     "name",
     "subtitle",
     "sku",
+    "barcode",
+    "model",
     "description",
     "shortDescription",
     "category",
     "categorySlug",
-    "tags"
+    "subcategory",
+    "brandName",
+    "tags",
+    "metaTitle",
+    "metaDescription",
+    "focusKeyword",
+    "metaKeywords",
 ];
 
 export const productFilterableFields = [
     "searchTerm",
     "categorySlug",
     "category",
+    "subcategorySlug",
+    "brand",
+    "brandName",
+    "warehouse",
     "vendor",
     "branch",
     "status",
@@ -22,5 +34,5 @@ export const productFilterableFields = [
     "isFeatured",
     "sizes",
     "minPrice",
-    "maxPrice"
+    "maxPrice",
 ];

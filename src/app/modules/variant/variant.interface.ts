@@ -1,13 +1,16 @@
 import { Types } from "mongoose";
 
+export type TVariantType = "Attribute" | "Unit" | "Specification" | "FabricCare";
+
 export interface IVariant {
     _id?: Types.ObjectId;
     name: string;
     slug: string;
-    type: "Attribute" | "Unit";
+    type: TVariantType;
     shortName?: string;
     options: string[];
-    vendor?: Types.ObjectId;
+    isFavorite?: boolean;
+    vendor: Types.ObjectId;
     branch?: Types.ObjectId;
     status: "Active" | "Inactive";
     isDeleted?: boolean;

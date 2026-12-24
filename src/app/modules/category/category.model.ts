@@ -16,7 +16,7 @@ const categorySchema = new Schema<ICategory>(
         tagline: { type: String },
         badge: { type: String },
         startingPrice: { type: Number, default: 0 },
-        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor", required: true },
         branch: { type: Schema.Types.ObjectId, ref: "Branch" },
         status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     },

@@ -5,7 +5,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isTenantManagerRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -41,7 +40,7 @@ const resolveVariantTenant = async (payload: Partial<IVariant>, tenant?: ITenant
         vendorId = vendorId || branch.vendor;
     }
 
-    if (isTenantManagerRole(tenant?.role) && !vendorId) {
+    if (!vendorId) {
         throw new AppError(
             httpStatus.BAD_REQUEST,
             "Company/Vendor context is required to manage variants and units."

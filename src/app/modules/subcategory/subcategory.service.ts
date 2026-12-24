@@ -6,7 +6,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isTenantManagerRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -37,7 +36,7 @@ const createSubcategory = async (payload: ISubcategory, tenant?: ITenantScope) =
             : tenant?.vendorId);
     const branchId = parentCategory.branch || tenant?.branchId || toObjectId(payload.branch);
 
-    if (isTenantManagerRole(tenant?.role) && !vendorId && parentCategory.vendor) {
+    if (!vendorId) {
         throw new AppError(
             httpStatus.BAD_REQUEST,
             "Company/Vendor context is required to manage subcategories."

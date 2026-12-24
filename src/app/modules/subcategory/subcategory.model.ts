@@ -11,7 +11,7 @@ const subcategorySchema = new Schema<ISubcategory>(
         metaTitle: { type: String, trim: true },
         metaDescription: { type: String, trim: true },
         metaKeywords: [{ type: String, trim: true }],
-        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor", required: true },
         branch: { type: Schema.Types.ObjectId, ref: "Branch" },
         status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     },

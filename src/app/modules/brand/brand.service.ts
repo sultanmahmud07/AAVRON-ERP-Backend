@@ -6,7 +6,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isTenantManagerRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -43,7 +42,7 @@ const resolveBrandTenant = async (payload: Partial<IBrand>, tenant?: ITenantScop
         vendorId = vendorId || branch.vendor;
     }
 
-    if (isTenantManagerRole(tenant?.role) && !vendorId) {
+    if (!vendorId) {
         throw new AppError(
             httpStatus.BAD_REQUEST,
             "Company/Vendor context is required to manage brands."

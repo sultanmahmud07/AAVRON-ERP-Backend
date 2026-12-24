@@ -8,7 +8,7 @@ const brandSchema = new Schema<IBrand>(
         logo: { type: String, trim: true },
         description: { type: String, trim: true },
         website: { type: String, trim: true },
-        vendor: { type: Schema.Types.ObjectId, ref: "Vendor" },
+        vendor: { type: Schema.Types.ObjectId, ref: "Vendor", required: true },
         branch: { type: Schema.Types.ObjectId, ref: "Branch" },
         status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
         isDeleted: { type: Boolean, default: false },
