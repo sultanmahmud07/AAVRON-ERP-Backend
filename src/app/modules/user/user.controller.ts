@@ -8,7 +8,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import { UserServices } from "./user.service";
 
 const createUser = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    const user = await UserServices.createUser(req.body)
+    const user = await UserServices.createUser(req.body, req.tenant)
 
     sendResponse(res, {
         success: true,
@@ -17,6 +17,21 @@ const createUser = catchAsync(async (req: Request, res: Response, next: NextFunc
         data: user,
     })
 })
+
+const createTeamMember = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
+    const user = await UserServices.createTeamMember(
+        req.body,
+        req.user as JwtPayload,
+        req.tenant
+    );
+
+    sendResponse(res, {
+        success: true,
+        statusCode: httpStatus.CREATED,
+        message: "Team member created successfully",
+        data: user,
+    });
+});
 const updateUser = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     const userId = req.params.id;
 
@@ -66,10 +81,26 @@ const getSingleUser = catchAsync(async (req: Request, res: Response, next: NextF
     })
 })
 
+const deleteUser = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
+    const result = await UserServices.deleteUser(
+        req.params.id,
+        req.user as JwtPayload,
+        req.tenant
+    );
+    sendResponse(res, {
+        success: true,
+        statusCode: httpStatus.OK,
+        message: "User deleted successfully",
+        data: result,
+    });
+});
+
 export const UserControllers = {
     createUser,
+    createTeamMember,
     getAllUsers,
     getSingleUser,
     updateUser,
+    deleteUser,
     getMe
 }

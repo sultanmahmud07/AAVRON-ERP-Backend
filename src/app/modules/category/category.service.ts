@@ -6,18 +6,25 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isPlatformAdminRole,
     isTenantManagerRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
 import { Branch } from "../branch/branch.model";
+import { Subcategory } from "../subcategory/subcategory.model";
 import { categorySearchableFields } from "./category.constant";
 import { ICategory } from "./category.interface";
 import { Category } from "./category.model";
 
+const slugify = (value: string) =>
+    value
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
 const resolveCategoryTenant = async (payload: Partial<ICategory>, tenant?: ITenantScope) => {
-    let vendorId = isPlatformAdminRole(tenant?.role)
+    let vendorId = tenant?.isPlatformAdmin
         ? toObjectId(payload.vendor) || tenant?.vendorId
         : tenant?.vendorId || toObjectId(payload.vendor);
     const branchId = tenant?.branchId || toObjectId(payload.branch);
@@ -48,9 +55,11 @@ const resolveCategoryTenant = async (payload: Partial<ICategory>, tenant?: ITena
 
 const createCategory = async (payload: ICategory, tenant?: ITenantScope) => {
     const { vendorId, branchId } = await resolveCategoryTenant(payload, tenant);
+    const name = payload.name.trim();
+    const slug = payload.slug ? slugify(payload.slug) : slugify(name);
 
     const dupFilter: Record<string, any> = {
-        $or: [{ slug: payload.slug }, { name: payload.name }],
+        $or: [{ slug }, { name }],
     };
     if (vendorId) dupFilter.vendor = vendorId;
     else dupFilter.vendor = { $exists: false };
@@ -68,6 +77,8 @@ const createCategory = async (payload: ICategory, tenant?: ITenantScope) => {
 
     const category = await Category.create({
         ...payload,
+        name,
+        slug,
         ...(vendorId ? { vendor: vendorId } : {}),
         ...(branchId ? { branch: branchId } : {}),
     });
@@ -99,10 +110,27 @@ const getAllCategory = async (query: Record<string, string>, tenant?: ITenantSco
         .fields()
         .paginate();
 
-    const [data, meta] = await Promise.all([
+    const [rawData, meta] = await Promise.all([
         categoriesData.build(),
         queryBuilder.getMeta()
     ]);
+
+    const categoryIds = rawData.map((c: any) => c._id);
+    const subCounts = categoryIds.length
+        ? await Subcategory.aggregate([
+              { $match: { category: { $in: categoryIds } } },
+              { $group: { _id: "$category", count: { $sum: 1 } } },
+          ])
+        : [];
+    const subCountMap = new Map<string, number>();
+    subCounts.forEach((entry: any) => {
+        subCountMap.set(String(entry._id), entry.count);
+    });
+
+    const data = rawData.map((cat: any) => ({
+        ...(typeof cat.toObject === "function" ? cat.toObject() : cat),
+        subcategoriesCount: subCountMap.get(String(cat._id)) || 0,
+    }));
 
     return {
         data,
@@ -184,6 +212,14 @@ const deleteCategory = async (id: string, tenant?: ITenantScope) => {
     if (imageToDelete) {
         await deleteImageFromCLoudinary(imageToDelete);
     }
+
+    const childSubcategories = await Subcategory.find({ category: existingCategory._id });
+    for (const sub of childSubcategories) {
+        if (sub.image) {
+            await deleteImageFromCLoudinary(sub.image).catch(() => null);
+        }
+    }
+    await Subcategory.deleteMany({ category: existingCategory._id });
 
     await Category.findByIdAndDelete(id);
     return null;

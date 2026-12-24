@@ -33,6 +33,12 @@ const userSchema = new Schema<IUser>({
             ref: "Branch",
         },
     ],
+    customRole: {
+        type: Schema.Types.ObjectId,
+        ref: "VendorRole",
+    },
+    department: { type: String, trim: true },
+    permissions: { type: Schema.Types.Mixed },
     phone: { type: String },
     picture: { type: String },
     address: { type: String },

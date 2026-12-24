@@ -21,7 +21,10 @@ export const checkAuth = (...authRoles: string[]) => async (req: Request, res: R
 
         const verifiedToken = verifyToken(accessToken, envVars.JWT_ACCESS_SECRET) as JwtPayload
 
-        const isUserExist = await User.findOne({ email: verifiedToken.email })
+        const isUserExist = await User.findOne({ email: verifiedToken.email }).populate(
+            "customRole",
+            "name slug baseRole permissions status"
+        )
 
         if (!isUserExist) {
             throw new AppError(httpStatus.UNAUTHORIZED, "User does not exist")
@@ -40,13 +43,28 @@ export const checkAuth = (...authRoles: string[]) => async (req: Request, res: R
             throw new AppError(403, "You are not permitted to view this route!!!")
         }
 
+        const customRoleObj = isUserExist.customRole as unknown as {
+            _id?: unknown;
+            name?: string;
+            baseRole?: string;
+            status?: string;
+            permissions?: Record<string, unknown>;
+        } | null;
+
         const enrichedUser: JwtPayload = {
             ...verifiedToken,
+            role: isUserExist.role || verifiedToken.role,
             vendor: isUserExist.vendor ? String(isUserExist.vendor) : verifiedToken.vendor,
             branch: isUserExist.branch ? String(isUserExist.branch) : verifiedToken.branch,
             branches: Array.isArray(isUserExist.branches)
                 ? isUserExist.branches.map((b) => String(b))
                 : verifiedToken.branches,
+            customRole: customRoleObj?._id ? String(customRoleObj._id) : undefined,
+            customRolePermissions:
+                customRoleObj && customRoleObj.status !== "Inactive"
+                    ? customRoleObj.permissions
+                    : undefined,
+            userPermissions: isUserExist.permissions,
         };
 
         req.user = enrichedUser;

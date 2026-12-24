@@ -18,7 +18,7 @@ router.get("/:id", optionalAuth, BranchController.getSingleBranch);
 
 router.post(
     "/create",
-    checkAuth(Role.SUPER_ADMIN, Role.VENDOR),
+    checkAuth(Role.SUPER_ADMIN, Role.VENDOR, Role.ADMIN),
     validateRequest(createBranchZodSchema),
     BranchController.createBranch
 );
@@ -32,14 +32,14 @@ router.patch(
 
 router.patch(
     "/:id",
-    checkAuth(Role.SUPER_ADMIN, Role.VENDOR, Role.BRANCH_MANAGER),
+    checkAuth(Role.SUPER_ADMIN, Role.VENDOR, Role.ADMIN, Role.BRANCH_MANAGER),
     validateRequest(updateBranchZodSchema),
     BranchController.updateBranch
 );
 
 router.delete(
     "/:id",
-    checkAuth(Role.SUPER_ADMIN, Role.VENDOR),
+    checkAuth(Role.SUPER_ADMIN, Role.VENDOR, Role.ADMIN),
     BranchController.deleteBranch
 );
 

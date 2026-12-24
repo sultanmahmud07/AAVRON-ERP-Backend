@@ -6,7 +6,6 @@ import { getTransactionId } from "../../utils/getTransactionId";
 import { sendOrderConfirmationEmail } from "../../utils/orderEmail";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
-    isPlatformAdminRole,
     isTenantManagerRole,
     ITenantScope,
     toObjectId,
@@ -14,6 +13,8 @@ import {
 import { PAYMENT_STATUS } from "../payment/payment.interface";
 import { Payment } from "../payment/payment.model";
 import { Product } from "../product/product.model";
+import { CUSTOMER_SOURCE } from "../customer/customer.interface";
+import { CustomerService } from "../customer/customer.service";
 import { ISSLCommerz } from "../sslCommerz/sslCommerz.interface";
 import { SSLService } from "../sslCommerz/sslCommerz.service";
 import { Role } from "../user/user.interface";
@@ -163,6 +164,47 @@ const createOrder = async (payload: any, userId?: string, tenant?: ITenantScope)
             { new: true, session }
         ).populate("payment");
 
+        // Sync Customer CRM record per vendor in this order
+        const vendorOrderTotals = new Map<
+            string,
+            { vendorId: Types.ObjectId; branchId?: Types.ObjectId; amount: number }
+        >();
+        for (const item of validatedItems) {
+            const vId = (item as any).vendor || orderVendor;
+            if (!vId) continue;
+            const key = vId.toString();
+            const existingEntry = vendorOrderTotals.get(key);
+            const itemSubtotal = Number(item.price || 0) * Number(item.quantity || 1);
+            if (existingEntry) {
+                existingEntry.amount += itemSubtotal;
+            } else {
+                vendorOrderTotals.set(key, {
+                    vendorId: vId,
+                    branchId: (item as any).branch || orderBranch,
+                    amount: itemSubtotal,
+                });
+            }
+        }
+        const isSingleVendorOrder = vendorOrderTotals.size === 1;
+        for (const entry of vendorOrderTotals.values()) {
+            await CustomerService.syncVendorCustomer({
+                vendorId: entry.vendorId,
+                branchId: entry.branchId,
+                userId,
+                name: shippingAddress.name,
+                email: shippingAddress.email,
+                phone: shippingAddress.phone,
+                address: shippingAddress.address,
+                city: shippingAddress.city,
+                country: shippingAddress.country,
+                source: userId ? CUSTOMER_SOURCE.WEBSITE_ORDER : CUSTOMER_SOURCE.GUEST_ORDER,
+                orderCountDelta: 1,
+                orderAmountDelta: isSingleVendorOrder ? totalAmount : entry.amount,
+                orderNumber,
+                session,
+            });
+        }
+
         let paymentUrl: string | null = null;
 
         if (paymentMethod === PAYMENT_METHOD.SSLCOMMERZ) {
@@ -305,7 +347,7 @@ const getAllOrders = async (query: Record<string, string>, tenant?: ITenantScope
         });
     } else if (
         tenant &&
-        !isPlatformAdminRole(tenant.role) &&
+        !tenant.isPlatformAdmin &&
         (tenant.role === Role.BRANCH_MANAGER || tenant.role === Role.STAFF) &&
         tenant.allowedBranchIds?.length
     ) {
@@ -402,6 +444,24 @@ const cancelOrder = async (
 
     order.status = ORDER_STATUS.CANCELLED;
     await order.save();
+
+    // Reverse customer order metrics cleanly when an order is cancelled
+    if (order.vendor) {
+        try {
+            await CustomerService.syncVendorCustomer({
+                vendorId: order.vendor,
+                branchId: order.branch,
+                userId: order.user,
+                email: order.shippingAddress?.email,
+                phone: order.shippingAddress?.phone,
+                source: order.user ? CUSTOMER_SOURCE.WEBSITE_ORDER : CUSTOMER_SOURCE.GUEST_ORDER,
+                orderCountDelta: -1,
+                orderAmountDelta: -(order.totalAmount || 0),
+            });
+        } catch {
+            // Non-blocking customer stat rollback
+        }
+    }
 
     return order;
 };

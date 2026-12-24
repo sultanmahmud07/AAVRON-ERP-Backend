@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { IRoleModulePermission } from "../role/role.interface";
 
 export enum Role {
     SUPER_ADMIN = "SUPER_ADMIN",
@@ -35,6 +36,9 @@ export interface IUser {
     vendor?: Types.ObjectId;
     branch?: Types.ObjectId;
     branches?: Types.ObjectId[];
+    customRole?: Types.ObjectId;
+    department?: string;
+    permissions?: Record<string, IRoleModulePermission>;
     auths: IAuthProvider[];
     bookings?: Types.ObjectId[];
     guides?: Types.ObjectId[];

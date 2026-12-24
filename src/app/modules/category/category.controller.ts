@@ -6,6 +6,37 @@ import { sendResponse } from "../../utils/sendResponse";
 import { ICategory } from "./category.interface";
 import { CategoryService } from "./category.service";
 
+const slugify = (value: string) =>
+    value
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+const parseMetaKeywords = (value: unknown): string[] | undefined => {
+    if (value === undefined) return undefined;
+    if (Array.isArray(value)) {
+        return value.map((v) => String(v).trim()).filter(Boolean);
+    }
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) return [];
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                return parsed.map((v) => String(v).trim()).filter(Boolean);
+            }
+        } catch {
+            // Fall through to comma-separated parsing
+        }
+        return trimmed
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+    }
+    return undefined;
+};
+
 const formatCategoryPayload = (body: any, file?: Express.Multer.File): ICategory => {
     let parsedBody = { ...body };
 
@@ -23,6 +54,17 @@ const formatCategoryPayload = (body: any, file?: Express.Multer.File): ICategory
         ...parsedBody,
         ...(file?.path ? { image: file.path, thumbnail: file.path } : {})
     };
+
+    if (!payload.slug && payload.name) {
+        payload.slug = slugify(payload.name);
+    } else if (payload.slug) {
+        payload.slug = slugify(payload.slug);
+    }
+
+    const keywords = parseMetaKeywords(parsedBody.metaKeywords);
+    if (keywords !== undefined) {
+        payload.metaKeywords = keywords;
+    }
 
     if (parsedBody.featured !== undefined) {
         payload.featured = parsedBody.featured === "true" || parsedBody.featured === true;

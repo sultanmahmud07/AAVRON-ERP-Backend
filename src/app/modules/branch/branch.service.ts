@@ -5,7 +5,6 @@ import AppError from "../../errorHelpers/AppError";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
-    isPlatformAdminRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -24,7 +23,7 @@ const slugify = (value: string) =>
         .replace(/^-+|-+$/g, "");
 
 const createBranch = async (payload: Partial<IBranch>, tenant?: ITenantScope) => {
-    const resolvedVendorId = isPlatformAdminRole(tenant?.role)
+    const resolvedVendorId = tenant?.isPlatformAdmin
         ? toObjectId(payload.vendor) || tenant?.vendorId
         : tenant?.vendorId || toObjectId(payload.vendor);
 

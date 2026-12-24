@@ -10,6 +10,10 @@ import { catchAsync } from "../../utils/catchAsync"
 import { sendResponse } from "../../utils/sendResponse"
 import { clearAuthCookie, setAuthCookie } from "../../utils/setCookie"
 import { createUserTokens } from "../../utils/userTokens"
+import { extractTenantInput } from "../../utils/tenantScope"
+import { CUSTOMER_SOURCE } from "../customer/customer.interface"
+import { CustomerService } from "../customer/customer.service"
+import { Role } from "../user/user.interface"
 import { AuthServices } from "./auth.service"
 
 const credentialsLogin = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
@@ -38,6 +42,27 @@ const credentialsLogin = catchAsync(async (req: Request, res: Response, next: Ne
         }
 
         const userTokens = await createUserTokens(user)
+
+        // If a website buyer logs in with a vendor/branch context, ensure they exist in that vendor's Customer CRM
+        const tenantInput = extractTenantInput(req);
+        const loginVendorId = tenantInput.vendor || (user.vendor ? String(user.vendor) : undefined);
+        const loginBranchId = tenantInput.branch || (user.branch ? String(user.branch) : undefined);
+        if (loginVendorId && user.role === Role.USER) {
+            try {
+                await CustomerService.syncVendorCustomer({
+                    vendorId: loginVendorId,
+                    branchId: loginBranchId,
+                    userId: user._id,
+                    name: user.name,
+                    email: user.email,
+                    phone: user.phone,
+                    address: user.address,
+                    source: CUSTOMER_SOURCE.WEBSITE_SIGNUP,
+                });
+            } catch {
+                // Non-blocking customer CRM sync on login
+            }
+        }
 
         // delete user.toObject().password
 

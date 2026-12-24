@@ -58,16 +58,22 @@ export const extractTenantInput = (req: Request): ITenantInput => {
     };
 };
 
-export const isPlatformAdminRole = (role?: string): boolean =>
-    role === Role.SUPER_ADMIN || role === Role.ADMIN;
+export const isPlatformAdminRole = (
+    role?: string,
+    vendor?: string | Types.ObjectId | null
+): boolean =>
+    role === Role.SUPER_ADMIN || (role === Role.ADMIN && !toObjectId(vendor));
 
 export const isTenantManagerRole = (role?: string): boolean =>
-    role === Role.VENDOR || role === Role.BRANCH_MANAGER || role === Role.STAFF;
+    role === Role.VENDOR ||
+    role === Role.ADMIN ||
+    role === Role.BRANCH_MANAGER ||
+    role === Role.STAFF;
 
 /**
  * Resolves effective vendor & branch scope from authenticated user and explicit request params.
- * - SUPER_ADMIN / ADMIN: unrestricted; may filter or act within any explicit vendor/branch.
- * - VENDOR: locked to their own vendor; may choose any branch belonging to their vendor.
+ * - SUPER_ADMIN (or platform ADMIN without vendor): unrestricted; may filter or act within any explicit vendor/branch.
+ * - VENDOR / Vendor ADMIN (ADMIN linked to a vendor): locked to their own vendor; may choose any branch belonging to their vendor (or restricted if branches[] assigned).
  * - BRANCH_MANAGER / STAFF: locked to their vendor and assigned branch(es).
  * - Public / USER: may pass explicit vendor/branch filters on storefront queries.
  */
@@ -79,8 +85,9 @@ export const resolveTenantScope = (
     const userId = user?.userId ? String(user.userId) : undefined;
     const explicitVendor = toObjectId(explicit?.vendor);
     const explicitBranch = toObjectId(explicit?.branch);
+    const userVendorId = toObjectId(user?.vendor);
 
-    if (isPlatformAdminRole(role)) {
+    if (isPlatformAdminRole(role, userVendorId)) {
         return {
             vendorId: explicitVendor,
             branchId: explicitBranch,
@@ -90,8 +97,7 @@ export const resolveTenantScope = (
         };
     }
 
-    if (role === Role.VENDOR) {
-        const userVendorId = toObjectId(user?.vendor);
+    if (role === Role.VENDOR || (role === Role.ADMIN && userVendorId)) {
         if (!userVendorId) {
             return {
                 vendorId: explicitVendor,
@@ -109,9 +115,32 @@ export const resolveTenantScope = (
             );
         }
 
+        const assignedBranches = Array.isArray(user?.branches)
+            ? user.branches
+                  .map((b: any) => toObjectId(b))
+                  .filter((b: any): b is Types.ObjectId => Boolean(b))
+            : [];
+        const primaryBranchId = toObjectId(user?.branch);
+        if (primaryBranchId && !assignedBranches.some((b) => b.equals(primaryBranchId))) {
+            assignedBranches.push(primaryBranchId);
+        }
+
+        let resolvedBranch = explicitBranch || primaryBranchId;
+        if (role === Role.ADMIN && assignedBranches.length > 0 && explicitBranch) {
+            if (!assignedBranches.some((b) => b.equals(explicitBranch))) {
+                throw new AppError(
+                    httpStatus.FORBIDDEN,
+                    "You are not assigned to the requested branch."
+                );
+            }
+        } else if (role === Role.ADMIN && assignedBranches.length > 0 && !resolvedBranch) {
+            resolvedBranch = assignedBranches[0];
+        }
+
         return {
             vendorId: userVendorId,
-            branchId: explicitBranch || toObjectId(user?.branch),
+            branchId: resolvedBranch,
+            ...(assignedBranches.length > 0 ? { allowedBranchIds: assignedBranches } : {}),
             isPlatformAdmin: false,
             role,
             userId,
@@ -197,7 +226,10 @@ export const buildTenantMongoFilter = (
     }
 
     if (scope.branchId) {
-        if (scope.role === Role.VENDOR && options?.allowUnassignedBranchForVendor) {
+        if (
+            (scope.role === Role.VENDOR || (scope.role === Role.ADMIN && !scope.isPlatformAdmin)) &&
+            options?.allowUnassignedBranchForVendor
+        ) {
             filter.$or = [{ branch: scope.branchId }, { branch: { $exists: false } }, { branch: null }];
         } else {
             filter.branch = scope.branchId;
@@ -232,11 +264,13 @@ export const assertDocumentTenantAccess = (
         }
 
         if (
-            (scope.role === Role.BRANCH_MANAGER || scope.role === Role.STAFF) &&
+            (scope.role === Role.BRANCH_MANAGER ||
+                scope.role === Role.STAFF ||
+                (scope.role === Role.ADMIN && scope.allowedBranchIds?.length)) &&
             docBranchId
         ) {
             const allowed = scope.allowedBranchIds || (scope.branchId ? [scope.branchId] : []);
-            if (!allowed.some((b) => b.equals(docBranchId))) {
+            if (allowed.length > 0 && !allowed.some((b) => b.equals(docBranchId))) {
                 throw new AppError(
                     httpStatus.FORBIDDEN,
                     `You do not have permission to access this ${resourceName.toLowerCase()} from another branch.`

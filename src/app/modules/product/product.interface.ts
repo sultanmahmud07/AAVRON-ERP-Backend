@@ -18,6 +18,11 @@ export interface IProduct {
     compareAtPrice?: number;
     category?: string;
     categorySlug?: string;
+    subcategory?: string;
+    subcategorySlug?: string;
+    brand?: Types.ObjectId | string;
+    brandName?: string;
+    unit?: string;
     vendor?: Types.ObjectId;
     branch?: Types.ObjectId;
     status?: "Active" | "Inactive";

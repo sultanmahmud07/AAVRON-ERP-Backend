@@ -7,7 +7,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import { sendEmail } from "../../utils/sendEmail";
 import {
     buildTenantMongoFilter,
-    isPlatformAdminRole,
     ITenantScope,
     toObjectId,
 } from "../../utils/tenantScope";
@@ -83,7 +82,7 @@ const createContact = async (payload: any, userId?: string, tenant?: ITenantScop
 
 const getAllContacts = async (query: Record<string, string>, tenant?: ITenantScope) => {
     const baseFilter =
-        tenant && (!isPlatformAdminRole(tenant.role) || tenant.vendorId || tenant.branchId)
+        tenant && (!tenant.isPlatformAdmin || tenant.vendorId || tenant.branchId)
             ? buildTenantMongoFilter(tenant, { allowUnassignedBranchForVendor: true })
             : {};
 

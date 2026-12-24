@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { multerUpload } from "../../config/multer.config";
+import { createMulterUpload } from "../../config/multer.config";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { optionalAuth } from "../../middlewares/optionalAuth";
 import { validateRequest } from "../../middlewares/validateRequest";
@@ -8,11 +8,12 @@ import { ReviewController } from "./review.controller";
 import { createReviewZodSchema, updateReviewZodSchema } from "./review.validation";
 
 const router = Router();
+const reviewUpload = createMulterUpload("reviews");
 
 router.post(
     "/create",
     optionalAuth,
-    multerUpload.array("files"),
+    reviewUpload.array("files"),
     validateRequest(createReviewZodSchema),
     ReviewController.createReview
 );

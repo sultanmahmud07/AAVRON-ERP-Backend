@@ -66,8 +66,36 @@ export const updateUserZodSchema = z.object({
     isVerified: z
         .boolean({ invalid_type_error: "isVerified must be true or false" })
         .optional(),
+    customRole: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid role ID").nullable().optional(),
+    department: z.string().max(100).optional(),
+    permissions: z.record(z.string(), z.any()).optional(),
     address: z
         .string({ invalid_type_error: "Address must be string" })
         .max(200, { message: "Address cannot exceed 200 characters." })
         .optional()
+})
+
+export const createTeamMemberZodSchema = z.object({
+    name: z
+        .string({ invalid_type_error: "Name must be string" })
+        .min(2, { message: "Name must be at least 2 characters long." })
+        .max(80, { message: "Name cannot exceed 80 characters." }),
+    email: z
+        .string({ invalid_type_error: "Email must be string" })
+        .email({ message: "Invalid email address format." }),
+    password: z
+        .string({ invalid_type_error: "Password must be string" })
+        .min(6, { message: "Password must be at least 6 characters long." }),
+    phone: z.string().max(30).optional(),
+    address: z.string().max(200).optional(),
+    department: z.string().max(100).optional(),
+    role: z
+        .enum([Role.ADMIN, Role.BRANCH_MANAGER, Role.STAFF, Role.USER])
+        .optional(),
+    vendor: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid vendor ID").optional(),
+    branch: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID").optional(),
+    branches: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid branch ID")).optional(),
+    customRole: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid role ID").optional(),
+    permissions: z.record(z.string(), z.any()).optional(),
+    isActive: z.enum(Object.values(IsActive) as [string, ...string[]]).optional(),
 })

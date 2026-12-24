@@ -1,5 +1,5 @@
 import express from "express";
-import { multerUpload } from "../../config/multer.config";
+import { createMulterUpload } from "../../config/multer.config";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { optionalAuth } from "../../middlewares/optionalAuth";
 import { validateRequest } from "../../middlewares/validateRequest";
@@ -12,6 +12,7 @@ import {
 } from "./vendor.validation";
 
 const router = express.Router();
+const vendorUpload = createMulterUpload("vendors");
 
 router.get("/", optionalAuth, VendorController.getAllVendors);
 
@@ -26,7 +27,7 @@ router.get("/:idOrSlug", optionalAuth, VendorController.getSingleVendor);
 router.post(
     "/create",
     checkAuth(Role.SUPER_ADMIN),
-    multerUpload.single("file"),
+    vendorUpload.single("file"),
     validateRequest(createVendorZodSchema),
     VendorController.createVendor
 );
@@ -34,7 +35,7 @@ router.post(
 router.patch(
     "/:id",
     checkAuth(Role.SUPER_ADMIN, Role.VENDOR),
-    multerUpload.single("file"),
+    vendorUpload.single("file"),
     validateRequest(updateVendorZodSchema),
     VendorController.updateVendor
 );

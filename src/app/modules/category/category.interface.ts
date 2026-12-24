@@ -6,7 +6,11 @@ export interface ICategory {
     description?: string;
     image?: string;
     thumbnail?: string;
+    metaTitle?: string;
+    metaDescription?: string;
+    metaKeywords?: string[];
     itemCount?: number;
+    subcategoriesCount?: number;
     featured?: boolean;
     tagline?: string;
     badge?: string;

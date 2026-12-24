@@ -6,7 +6,6 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import {
     assertDocumentTenantAccess,
     buildTenantMongoFilter,
-    isPlatformAdminRole,
     isTenantManagerRole,
     ITenantScope,
     toObjectId,
@@ -19,7 +18,7 @@ import { IProduct } from "./product.interface";
 import { Product } from "./product.model";
 
 const resolveProductTenant = async (payload: Partial<IProduct>, tenant?: ITenantScope) => {
-    let vendorId = isPlatformAdminRole(tenant?.role)
+    let vendorId = tenant?.isPlatformAdmin
         ? toObjectId(payload.vendor) || tenant?.vendorId
         : tenant?.vendorId || toObjectId(payload.vendor);
     const branchId = tenant?.branchId || toObjectId(payload.branch);
