@@ -4,6 +4,7 @@ import { BlogRoutes } from "../modules/blog/blog.route";
 import { BrandRoutes } from "../modules/brand/brand.route";
 import { BranchRoutes } from "../modules/branch/branch.route";
 import { CategoryRoutes } from "../modules/category/category.route";
+import { CmsRoutes } from "../modules/cms/cms.route";
 import { ContactRoutes } from "../modules/contact/contact.route";
 import { CustomerRoutes } from "../modules/customer/customer.route";
 import { NewsletterRoutes } from "../modules/newsletter/newsletter.route";
@@ -43,6 +44,10 @@ const moduleRoutes = [
     {
         path: "/category",
         route: CategoryRoutes,
+    },
+    {
+        path: "/cms",
+        route: CmsRoutes,
     },
     {
         path: "/subcategory",

@@ -16,6 +16,7 @@ const resolveFolderFromRequest = (req: Request): string => {
         return `${CLOUDINARY_ROOT_FOLDER}/variants`;
     }
     if (base.includes("/product")) return `${CLOUDINARY_ROOT_FOLDER}/products`;
+    if (base.includes("/cms")) return `${CLOUDINARY_ROOT_FOLDER}/cms`;
     if (base.includes("/vendor")) return `${CLOUDINARY_ROOT_FOLDER}/vendors`;
     if (base.includes("/branch")) return `${CLOUDINARY_ROOT_FOLDER}/branches`;
     if (base.includes("/blog")) return `${CLOUDINARY_ROOT_FOLDER}/blogs`;

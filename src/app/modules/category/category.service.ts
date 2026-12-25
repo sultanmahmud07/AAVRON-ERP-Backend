@@ -10,6 +10,7 @@ import {
     toObjectId,
 } from "../../utils/tenantScope";
 import { Branch } from "../branch/branch.model";
+import { Product } from "../product/product.model";
 import { Subcategory } from "../subcategory/subcategory.model";
 import { categorySearchableFields } from "./category.constant";
 import { ICategory } from "./category.interface";
@@ -115,21 +116,51 @@ const getAllCategory = async (query: Record<string, string>, tenant?: ITenantSco
     ]);
 
     const categoryIds = rawData.map((c: any) => c._id);
-    const subCounts = categoryIds.length
-        ? await Subcategory.aggregate([
-              { $match: { category: { $in: categoryIds } } },
-              { $group: { _id: "$category", count: { $sum: 1 } } },
-          ])
-        : [];
+    const categorySlugs = rawData
+        .map((c: any) => String(c.slug || "").toLowerCase())
+        .filter(Boolean);
+
+    const [subCounts, productCounts] = await Promise.all([
+        categoryIds.length
+            ? Subcategory.aggregate([
+                  { $match: { category: { $in: categoryIds } } },
+                  { $group: { _id: "$category", count: { $sum: 1 } } },
+              ])
+            : Promise.resolve([]),
+        categorySlugs.length
+            ? Product.aggregate([
+                  {
+                      $match: {
+                          ...tenantFilter,
+                          status: "Active",
+                          categorySlug: { $in: categorySlugs },
+                      },
+                  },
+                  { $group: { _id: { $toLower: "$categorySlug" }, count: { $sum: 1 } } },
+              ])
+            : Promise.resolve([]),
+    ]);
+
     const subCountMap = new Map<string, number>();
     subCounts.forEach((entry: any) => {
         subCountMap.set(String(entry._id), entry.count);
     });
 
-    const data = rawData.map((cat: any) => ({
-        ...(typeof cat.toObject === "function" ? cat.toObject() : cat),
-        subcategoriesCount: subCountMap.get(String(cat._id)) || 0,
-    }));
+    const prodCountMap = new Map<string, number>();
+    productCounts.forEach((entry: any) => {
+        prodCountMap.set(String(entry._id || "").toLowerCase(), entry.count);
+    });
+
+    const data = rawData.map((cat: any) => {
+        const obj = typeof cat.toObject === "function" ? cat.toObject() : cat;
+        const slugKey = String(obj.slug || "").toLowerCase();
+        const liveProductCount = prodCountMap.get(slugKey) || 0;
+        return {
+            ...obj,
+            itemCount: liveProductCount > 0 ? liveProductCount : obj.itemCount || 0,
+            subcategoriesCount: subCountMap.get(String(cat._id)) || 0,
+        };
+    });
 
     return {
         data,
