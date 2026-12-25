@@ -8,8 +8,18 @@ import { Branch } from "../branch/branch.model";
 import { Category } from "../category/category.model";
 import { Product } from "../product/product.model";
 import { Vendor } from "../vendor/vendor.model";
-import { ICms, ICmsHomeSection } from "./cms.interface";
+import { ICms, ICmsHomeSection, ICmsRunwayHero } from "./cms.interface";
 import { Cms } from "./cms.model";
+
+export const buildDefaultRunwayHero = (): ICmsRunwayHero => ({
+    enabled: true,
+    title: "Try the Look.",
+    subtitle: "Styled head to toe with real catalog pieces. Drag to orbit or tap a pin to shop.",
+    autoplay: true,
+    autoplaySpeed: 5000,
+    accentColor: "#3b0305",
+    looks: [],
+});
 
 export const buildDefaultHomeSections = (brandName = "ARVYNO"): ICmsHomeSection[] => [
     {
@@ -246,6 +256,7 @@ const buildDefaultCmsPayload = async (
             showAllActiveCategories: false,
             items: defaultFeaturedCategories,
         },
+        runwayHero: buildDefaultRunwayHero(),
         homeSections: defaultSections,
         seo: {
             metaTitle: `${brandName} — Official Store`,
@@ -301,10 +312,12 @@ const getCms = async (query: Record<string, string>, tenant?: ITenantScope) => {
     }
 
     if (!vendorId && !tenant?.userId) {
-        const primaryVendor = await Vendor.findOne({
-            isDeleted: { $ne: true },
-            status: "Active",
-        }).sort({ createdAt: 1 });
+        const primaryVendor =
+            (await Vendor.findOne({
+                isDeleted: { $ne: true },
+                status: { $regex: /^active$/i },
+            }).sort({ createdAt: 1 })) ||
+            (await Vendor.findOne({ isDeleted: { $ne: true } }).sort({ createdAt: 1 }));
         if (primaryVendor) vendorId = primaryVendor._id;
     }
 
@@ -325,16 +338,38 @@ const getCms = async (query: Record<string, string>, tenant?: ITenantScope) => {
     if (!doc) {
         doc = await Cms.findOne({
             vendor: vendorId,
-            branch: { $exists: false },
+            $or: [{ branch: { $exists: false } }, { branch: null }],
         })
             .populate("vendor", "name slug shortName logo phone")
             .populate("branch", "branchName branchCode");
+    }
+
+    if (!doc && !branchId) {
+        const mainBranch = await Branch.findOne({
+            vendor: vendorId,
+            isMainBranch: true,
+            isDeleted: { $ne: true },
+        });
+        if (mainBranch) {
+            doc = await Cms.findOne({ vendor: vendorId, branch: mainBranch._id })
+                .populate("vendor", "name slug shortName logo phone")
+                .populate("branch", "branchName branchCode");
+        }
+        if (!doc) {
+            doc = await Cms.findOne({ vendor: vendorId })
+                .sort({ updatedAt: -1 })
+                .populate("vendor", "name slug shortName logo phone")
+                .populate("branch", "branchName branchCode");
+        }
     }
 
     if (doc) {
         const docObj = doc.toObject();
         if (!docObj.homeSections || docObj.homeSections.length === 0) {
             docObj.homeSections = buildDefaultHomeSections(docObj.navbar?.brandName || "ARVYNO");
+        }
+        if (!docObj.runwayHero) {
+            docObj.runwayHero = buildDefaultRunwayHero();
         }
         return docObj;
     }
@@ -389,6 +424,15 @@ const upsertCms = async (
             ...sec,
             order: typeof sec.order === "number" ? sec.order : idx,
         }));
+    }
+
+    if (sanitized.runwayHero?.looks) {
+        sanitized.runwayHero.looks = sanitized.runwayHero.looks.map(
+            (look: any, idx: number) => ({
+                ...look,
+                order: typeof look.order === "number" ? look.order : idx,
+            })
+        );
     }
 
     const filter: Record<string, any> = {

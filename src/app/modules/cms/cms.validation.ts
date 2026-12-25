@@ -65,10 +65,32 @@ const lookbookItemSchema = z.object({
     href: z.string().max(300).optional().default("/products"),
 });
 
+const runwayPinItemSchema = z.object({
+    id: z.string().min(1),
+    slotLabel: z.string().min(1, "Piece slot label is required").max(80),
+    productId: z.string().max(100).optional().default(""),
+    productSlug: z.string().max(160).optional().default(""),
+    pinX: z.coerce.number().min(0).max(100).default(48),
+    pinY: z.coerce.number().min(0).max(100).default(45),
+    tag: z.string().max(40).optional().default(""),
+});
+
+const runwayLookSchema = z.object({
+    id: z.string().min(1),
+    name: z.string().min(1, "Look name is required").max(100),
+    modelImage: z.string().min(1, "Model image is required"),
+    modelImageAlt: z.string().max(200).optional().default(""),
+    bundleDiscountPercent: z.coerce.number().min(0).max(80).optional().default(10),
+    items: z.array(runwayPinItemSchema).default([]),
+    order: z.coerce.number().default(0),
+    isActive: z.boolean().default(true),
+});
+
 const homeSectionSchema = z.object({
     id: z.string().min(1),
     type: z.enum([
         "hero",
+        "runway_hero",
         "featured_categories",
         "curated_tabs",
         "product_slider",
@@ -125,6 +147,17 @@ export const upsertCmsZodSchema = z.object({
             sectionTitle: z.string().max(120).optional().default("Shop By Collection"),
             showAllActiveCategories: z.boolean().default(false),
             items: z.array(featuredCategorySchema).default([]),
+        })
+        .optional(),
+    runwayHero: z
+        .object({
+            enabled: z.boolean().default(true),
+            title: z.string().max(120).optional().default("Try the Look."),
+            subtitle: z.string().max(260).optional().default(""),
+            autoplay: z.boolean().default(true),
+            autoplaySpeed: z.coerce.number().min(2000).max(15000).optional().default(5000),
+            accentColor: z.string().max(30).optional().default("#3b0305"),
+            looks: z.array(runwayLookSchema).default([]),
         })
         .optional(),
     homeSections: z.array(homeSectionSchema).optional(),

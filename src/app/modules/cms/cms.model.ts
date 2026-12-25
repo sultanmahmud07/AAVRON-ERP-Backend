@@ -6,6 +6,8 @@ import {
     ICmsHomeSection,
     ICmsLookbookItem,
     ICmsNavbarItem,
+    ICmsRunwayLook,
+    ICmsRunwayPinItem,
 } from "./cms.interface";
 
 const cmsNavbarItemSchema = new Schema<ICmsNavbarItem>(
@@ -65,6 +67,33 @@ const cmsLookbookItemSchema = new Schema<ICmsLookbookItem>(
     { _id: false }
 );
 
+const cmsRunwayPinItemSchema = new Schema<ICmsRunwayPinItem>(
+    {
+        id: { type: String, required: true, trim: true },
+        slotLabel: { type: String, required: true, trim: true },
+        productId: { type: String, trim: true },
+        productSlug: { type: String, trim: true },
+        pinX: { type: Number, default: 48, min: 0, max: 100 },
+        pinY: { type: Number, default: 45, min: 0, max: 100 },
+        tag: { type: String, trim: true },
+    },
+    { _id: false }
+);
+
+const cmsRunwayLookSchema = new Schema<ICmsRunwayLook>(
+    {
+        id: { type: String, required: true, trim: true },
+        name: { type: String, required: true, trim: true },
+        modelImage: { type: String, required: true, trim: true },
+        modelImageAlt: { type: String, trim: true },
+        bundleDiscountPercent: { type: Number, default: 10, min: 0, max: 80 },
+        items: { type: [cmsRunwayPinItemSchema], default: [] },
+        order: { type: Number, default: 0 },
+        isActive: { type: Boolean, default: true },
+    },
+    { _id: false }
+);
+
 const cmsHomeSectionSchema = new Schema<ICmsHomeSection>(
     {
         id: { type: String, required: true, trim: true },
@@ -72,6 +101,7 @@ const cmsHomeSectionSchema = new Schema<ICmsHomeSection>(
             type: String,
             enum: [
                 "hero",
+                "runway_hero",
                 "featured_categories",
                 "curated_tabs",
                 "product_slider",
@@ -141,6 +171,19 @@ const cmsSchema = new Schema<ICms>(
             sectionTitle: { type: String, default: "Shop By Collection", trim: true },
             showAllActiveCategories: { type: Boolean, default: false },
             items: { type: [cmsFeaturedCategorySchema], default: [] },
+        },
+        runwayHero: {
+            enabled: { type: Boolean, default: true },
+            title: { type: String, default: "Try the Look.", trim: true },
+            subtitle: {
+                type: String,
+                default: "Styled head to toe. Drag to orbit or tap a pin to shop the piece.",
+                trim: true,
+            },
+            autoplay: { type: Boolean, default: true },
+            autoplaySpeed: { type: Number, default: 5000, min: 2000, max: 15000 },
+            accentColor: { type: String, default: "#3b0305", trim: true },
+            looks: { type: [cmsRunwayLookSchema], default: [] },
         },
         homeSections: { type: [cmsHomeSectionSchema], default: [] },
         seo: {

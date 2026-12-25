@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 
 export type TCmsSectionType =
     | "hero"
+    | "runway_hero"
     | "featured_categories"
     | "curated_tabs"
     | "product_slider"
@@ -9,6 +10,37 @@ export type TCmsSectionType =
     | "brand_statement"
     | "social_gallery"
     | "newsletter";
+
+export interface ICmsRunwayPinItem {
+    id: string;
+    slotLabel: string;
+    productId?: string;
+    productSlug?: string;
+    pinX: number;
+    pinY: number;
+    tag?: string;
+}
+
+export interface ICmsRunwayLook {
+    id: string;
+    name: string;
+    modelImage: string;
+    modelImageAlt?: string;
+    bundleDiscountPercent?: number;
+    items: ICmsRunwayPinItem[];
+    order: number;
+    isActive: boolean;
+}
+
+export interface ICmsRunwayHero {
+    enabled: boolean;
+    title: string;
+    subtitle?: string;
+    autoplay: boolean;
+    autoplaySpeed: number;
+    accentColor?: string;
+    looks: ICmsRunwayLook[];
+}
 
 export type TCmsProductSourceType =
     | "trending"
@@ -122,6 +154,7 @@ export interface ICms {
         showAllActiveCategories: boolean;
         items: ICmsFeaturedCategory[];
     };
+    runwayHero?: ICmsRunwayHero;
     homeSections?: ICmsHomeSection[];
     seo?: {
         metaTitle?: string;
