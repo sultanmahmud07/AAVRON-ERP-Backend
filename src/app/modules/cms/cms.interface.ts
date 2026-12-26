@@ -58,6 +58,20 @@ export interface ICmsLookbookItem {
     href?: string;
 }
 
+export interface ICmsCuratedTabItem {
+    id: string;
+    label: string;
+    title?: string;
+    subtitle?: string;
+    sourceType: TCmsProductSourceType;
+    categorySlug?: string;
+    productIds?: string[];
+    limit?: number;
+    viewAllLabel?: string;
+    viewAllHref?: string;
+    order: number;
+}
+
 export interface ICmsHomeSection {
     id: string;
     type: TCmsSectionType;
@@ -76,6 +90,7 @@ export interface ICmsHomeSection {
     socialHandle?: string;
     socialUrl?: string;
     lookbookItems?: ICmsLookbookItem[];
+    tabs?: ICmsCuratedTabItem[];
     order: number;
     isVisible: boolean;
 }

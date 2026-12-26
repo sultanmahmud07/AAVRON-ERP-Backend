@@ -1,8 +1,10 @@
 export const orderSearchableFields = [
     "orderNumber",
+    "invoiceNumber",
+    "customerCompany",
     "shippingAddress.name",
     "shippingAddress.email",
-    "shippingAddress.phone"
+    "shippingAddress.phone",
 ];
 
 export const orderFilterableFields = [
@@ -10,5 +12,6 @@ export const orderFilterableFields = [
     "status",
     "paymentStatus",
     "paymentMethod",
-    "user"
+    "source",
+    "user",
 ];

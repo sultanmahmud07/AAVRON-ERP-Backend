@@ -47,8 +47,13 @@ interface EnvConfig {
     REDIS_PORT: string;
     REDIS_USERNAME: string;
     REDIS_PASSWORD: string;
-
-
+    SMS: {
+        PROVIDER: string;
+        API_KEY: string;
+        API_SECRET: string;
+        SENDER_ID: string;
+        API_URL: string;
+    };
 }
 
 const loadEnvVariables = (): EnvConfig => {
@@ -123,6 +128,13 @@ const loadEnvVariables = (): EnvConfig => {
         REDIS_PORT: process.env.REDIS_PORT as string,
         REDIS_USERNAME: process.env.REDIS_USERNAME as string,
         REDIS_PASSWORD: process.env.REDIS_PASSWORD as string,
+        SMS: {
+            PROVIDER: (process.env.SMS_PROVIDER || "log").trim().toLowerCase(),
+            API_KEY: (process.env.SMS_API_KEY || "").trim(),
+            API_SECRET: (process.env.SMS_API_SECRET || "").trim(),
+            SENDER_ID: (process.env.SMS_SENDER_ID || "").trim(),
+            API_URL: (process.env.SMS_API_URL || "").trim(),
+        },
 
     }
 }

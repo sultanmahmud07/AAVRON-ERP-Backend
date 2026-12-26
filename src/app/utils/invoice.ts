@@ -8,21 +8,36 @@ export interface IInvoiceItem {
     price: number;
     size?: string;
     color?: string;
+    variant?: string;
+    discount?: number;
+    vatAmount?: number;
+    total?: number;
 }
 
 export interface IInvoiceData {
+    brandName?: string;
+    brandSubtitle?: string;
+    vendorEmail?: string;
+    vendorPhone?: string;
+    vendorAddress?: string;
+    invoiceNumber?: string;
     transactionId?: string;
     paymentMethod?: string;
     orderNumber: string;
     orderDate: Date;
     userName: string;
     userEmail: string;
+    customerPhone?: string;
     shippingAddress: string;
     items: IInvoiceItem[];
     subtotal: number;
     shippingCost: number;
     discount: number;
+    tax?: number;
     totalAmount: number;
+    paidAmount?: number;
+    dueAmount?: number;
+    currencyLabel?: string;
 }
 
 export const generatePdf = async (invoiceData: IInvoiceData): Promise<Buffer<ArrayBufferLike>> => {
@@ -35,125 +50,170 @@ export const generatePdf = async (invoiceData: IInvoiceData): Promise<Buffer<Arr
             doc.on("end", () => resolve(Buffer.concat(buffer)));
             doc.on("error", (err) => reject(err));
 
+            const brandName = invoiceData.brandName || "ARVYNO";
+            const brandSubtitle =
+                invoiceData.brandSubtitle || "LUXURY ATELIER & SARTORIAL ESSENTIALS";
+            const currency = invoiceData.currencyLabel || "BDT";
+            const fmtMoney = (n: number) =>
+                `${currency} ${(Number(n) || 0).toLocaleString("en-US", {
+                    maximumFractionDigits: 2,
+                })}`;
+
             // Header & Branding
-            doc.fillColor("#0a0a0a")
-                .fontSize(22)
-                .text("ARVYNO", { align: "center" });
-            doc.fontSize(10)
-                .fillColor("#666666")
-                .text("LUXURY ATELIER & SARTORIAL ESSENTIALS", { align: "center" });
-            doc.moveDown(1.5);
+            doc.fillColor("#0a0a0a").fontSize(22).text(brandName, { align: "center" });
+            doc.fontSize(10).fillColor("#666666").text(brandSubtitle, { align: "center" });
+            doc.moveDown(1.2);
 
             doc.strokeColor("#d8c5aa")
                 .lineWidth(1)
                 .moveTo(40, doc.y)
                 .lineTo(555, doc.y)
                 .stroke();
-            doc.moveDown(1);
+            doc.moveDown(0.9);
 
             // Order & Customer Details Grid
-            doc.fillColor("#0a0a0a").fontSize(11);
+            doc.fillColor("#0a0a0a").fontSize(10.5);
             const startY = doc.y;
 
-            doc.text(`Order Number: ${invoiceData.orderNumber}`, 40, startY);
-            if (invoiceData.transactionId) {
-                doc.text(`Transaction ID: ${invoiceData.transactionId}`, 40, startY + 16);
-            } else {
-                doc.text(`Payment Method: ${invoiceData.paymentMethod || "Cash on Delivery"}`, 40, startY + 16);
+            const leftLines: string[] = [`Order Number: ${invoiceData.orderNumber}`];
+            if (invoiceData.invoiceNumber && invoiceData.invoiceNumber !== invoiceData.orderNumber) {
+                leftLines.push(`Invoice Number: ${invoiceData.invoiceNumber}`);
             }
-            doc.text(`Order Date: ${new Date(invoiceData.orderDate).toLocaleDateString()}`, 40, startY + 32);
+            if (invoiceData.transactionId) {
+                leftLines.push(`Transaction ID: ${invoiceData.transactionId}`);
+            } else {
+                leftLines.push(`Payment Method: ${invoiceData.paymentMethod || "Cash on Delivery"}`);
+            }
+            leftLines.push(`Order Date: ${new Date(invoiceData.orderDate).toLocaleDateString("en-GB")}`);
 
-            doc.text(`Customer: ${invoiceData.userName}`, 320, startY);
-            doc.text(`Email: ${invoiceData.userEmail}`, 320, startY + 16);
-            doc.text(`Shipping: ${invoiceData.shippingAddress}`, 320, startY + 32, { width: 235 });
+            leftLines.forEach((line, i) => {
+                doc.text(line, 40, startY + i * 15, { width: 260 });
+            });
 
-            doc.y = startY + 65;
-            doc.moveDown(1);
+            doc.text(`Customer: ${invoiceData.userName}`, 320, startY, { width: 235 });
+            let rightOffset = 15;
+            if (invoiceData.customerPhone) {
+                doc.text(`Phone: ${invoiceData.customerPhone}`, 320, startY + rightOffset, { width: 235 });
+                rightOffset += 15;
+            }
+            if (invoiceData.userEmail) {
+                doc.text(`Email: ${invoiceData.userEmail}`, 320, startY + rightOffset, { width: 235 });
+                rightOffset += 15;
+            }
+            doc.text(`Address: ${invoiceData.shippingAddress || "—"}`, 320, startY + rightOffset, {
+                width: 235,
+            });
+
+            doc.y = Math.max(startY + leftLines.length * 15, startY + rightOffset + 24) + 12;
 
             // Table Header
-            doc.strokeColor("#eeeeee")
-                .lineWidth(1)
-                .moveTo(40, doc.y)
-                .lineTo(555, doc.y)
-                .stroke();
+            doc.strokeColor("#eeeeee").lineWidth(1).moveTo(40, doc.y).lineTo(555, doc.y).stroke();
             doc.moveDown(0.5);
 
             const tableTop = doc.y;
-            doc.fontSize(10).fillColor("#333333");
-            doc.text("Item / Description", 40, tableTop, { width: 240 });
-            doc.text("Variant", 280, tableTop, { width: 100 });
+            doc.fontSize(9.5).fillColor("#333333");
+            doc.text("Item / Description", 40, tableTop, { width: 235 });
+            doc.text("Variant", 280, tableTop, { width: 95 });
             doc.text("Qty", 380, tableTop, { width: 40, align: "center" });
-            doc.text("Price", 430, tableTop, { width: 50, align: "right" });
+            doc.text("Price", 425, tableTop, { width: 60, align: "right" });
             doc.text("Total", 490, tableTop, { width: 65, align: "right" });
 
             doc.moveDown(0.5);
-            doc.strokeColor("#dddddd")
-                .moveTo(40, doc.y)
-                .lineTo(555, doc.y)
-                .stroke();
+            doc.strokeColor("#dddddd").moveTo(40, doc.y).lineTo(555, doc.y).stroke();
             doc.moveDown(0.5);
 
             // Items Rows
             invoiceData.items.forEach((item) => {
+                if (doc.y > 700) {
+                    doc.addPage();
+                }
                 const rowY = doc.y;
-                const variant = [item.size, item.color].filter(Boolean).join(" / ") || "—";
-                const itemTotal = item.price * item.quantity;
+                const variant =
+                    item.variant ||
+                    [item.size, item.color].filter(Boolean).join(" / ") ||
+                    "—";
+                const itemTotal =
+                    item.total !== undefined ? Number(item.total) : item.price * item.quantity;
 
                 doc.fontSize(9).fillColor("#222222");
                 doc.text(item.name, 40, rowY, { width: 235 });
                 doc.text(variant, 280, rowY, { width: 95 });
-                doc.text(item.quantity.toString(), 380, rowY, { width: 40, align: "center" });
-                doc.text(`BDT ${item.price.toLocaleString()}`, 430, rowY, { width: 50, align: "right" });
-                doc.text(`BDT ${itemTotal.toLocaleString()}`, 490, rowY, { width: 65, align: "right" });
+                doc.text(String(item.quantity), 380, rowY, { width: 40, align: "center" });
+                doc.text(fmtMoney(item.price), 425, rowY, { width: 60, align: "right" });
+                doc.text(fmtMoney(itemTotal), 490, rowY, { width: 65, align: "right" });
 
                 doc.moveDown(0.8);
             });
 
             doc.moveDown(0.5);
-            doc.strokeColor("#eeeeee")
-                .moveTo(40, doc.y)
-                .lineTo(555, doc.y)
-                .stroke();
-            doc.moveDown(1);
+            doc.strokeColor("#eeeeee").moveTo(40, doc.y).lineTo(555, doc.y).stroke();
+            doc.moveDown(0.8);
 
-            // Summary
-            const summaryY = doc.y;
-            doc.fontSize(10).fillColor("#444444");
-            doc.text("Subtotal:", 380, summaryY, { width: 90, align: "right" });
-            doc.text(`BDT ${invoiceData.subtotal.toLocaleString()}`, 480, summaryY, { width: 75, align: "right" });
-
-            doc.text("Shipping Fee:", 380, summaryY + 16, { width: 90, align: "right" });
-            doc.text(`BDT ${invoiceData.shippingCost.toLocaleString()}`, 480, summaryY + 16, { width: 75, align: "right" });
-
-            if (invoiceData.discount > 0) {
-                doc.text("Discount:", 380, summaryY + 32, { width: 90, align: "right" });
-                doc.text(`- BDT ${invoiceData.discount.toLocaleString()}`, 480, summaryY + 32, { width: 75, align: "right" });
+            // Summary lines
+            const summaryLines: Array<{ label: string; value: string; bold?: boolean }> = [
+                { label: "Subtotal:", value: fmtMoney(invoiceData.subtotal) },
+            ];
+            if ((invoiceData.tax || 0) > 0) {
+                summaryLines.push({ label: "VAT / Tax:", value: fmtMoney(invoiceData.tax || 0) });
+            }
+            if ((invoiceData.shippingCost || 0) > 0) {
+                summaryLines.push({ label: "Shipping Fee:", value: fmtMoney(invoiceData.shippingCost) });
+            }
+            if ((invoiceData.discount || 0) > 0) {
+                summaryLines.push({ label: "Discount:", value: `- ${fmtMoney(invoiceData.discount)}` });
             }
 
-            const totalY = summaryY + (invoiceData.discount > 0 ? 48 : 32);
-            doc.strokeColor("#0a0a0a")
-                .lineWidth(1)
-                .moveTo(380, totalY)
-                .lineTo(555, totalY)
-                .stroke();
+            let curY = doc.y;
+            doc.fontSize(10).fillColor("#444444");
+            summaryLines.forEach((line) => {
+                doc.text(line.label, 360, curY, { width: 110, align: "right" });
+                doc.text(line.value, 475, curY, { width: 80, align: "right" });
+                curY += 16;
+            });
+
+            doc.strokeColor("#0a0a0a").lineWidth(1).moveTo(360, curY).lineTo(555, curY).stroke();
+            curY += 8;
 
             doc.fontSize(11).fillColor("#0a0a0a");
-            doc.text("Total Paid:", 380, totalY + 8, { width: 90, align: "right" });
-            doc.text(`BDT ${invoiceData.totalAmount.toLocaleString()}`, 480, totalY + 8, { width: 75, align: "right" });
+            doc.text("Total Amount:", 360, curY, { width: 110, align: "right" });
+            doc.text(fmtMoney(invoiceData.totalAmount), 475, curY, { width: 80, align: "right" });
+            curY += 18;
 
-            doc.moveDown(3);
+            if (invoiceData.paidAmount !== undefined || invoiceData.dueAmount !== undefined) {
+                const paid = Number(invoiceData.paidAmount ?? 0);
+                const due = Math.max(0, Number(invoiceData.dueAmount ?? invoiceData.totalAmount - paid));
+                doc.fontSize(9.5).fillColor("#166534");
+                doc.text("Paid Amount:", 360, curY, { width: 110, align: "right" });
+                doc.text(fmtMoney(paid), 475, curY, { width: 80, align: "right" });
+                curY += 15;
+
+                if (due > 0) {
+                    doc.fillColor("#b91c1c");
+                    doc.text("Due Balance:", 360, curY, { width: 110, align: "right" });
+                    doc.text(fmtMoney(due), 475, curY, { width: 80, align: "right" });
+                    curY += 15;
+                }
+            }
+
+            doc.y = curY + 24;
             doc.fontSize(9)
                 .fillColor("#555555")
-                .text("Thank you for choosing ARVYNO. Engineered for architectural elegance.", { align: "center" });
+                .text(`Thank you for choosing ${brandName}.`, { align: "center" });
             doc.moveDown(0.3);
-            doc.fontSize(8)
-                .fillColor("#888888")
-                .text("House-50, Block-F, Road-2, Eastern Housing, Pallabi, Dhaka, Bangladesh, 1216", { align: "center" });
-            doc.text("Hotline: +880 1886-957897 | www.arvynobd.com", { align: "center" });
+            const footerAddr =
+                invoiceData.vendorAddress ||
+                "House-50, Block-F, Road-2, Eastern Housing, Pallabi, Dhaka, Bangladesh, 1216";
+            const footerContact = [
+                invoiceData.vendorPhone ? `Hotline: ${invoiceData.vendorPhone}` : "Hotline: +880 1886-957897",
+                invoiceData.vendorEmail || "www.arvynobd.com",
+            ].join(" | ");
+            doc.fontSize(8).fillColor("#888888").text(footerAddr, { align: "center" });
+            doc.text(footerContact, { align: "center" });
 
             doc.end();
         });
     } catch (error: any) {
+        // eslint-disable-next-line no-console
         console.error("PDF creation error:", error);
         throw new AppError(401, `PDF creation error: ${error.message}`);
     }

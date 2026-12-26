@@ -65,6 +65,22 @@ const lookbookItemSchema = z.object({
     href: z.string().max(300).optional().default("/products"),
 });
 
+const curatedTabItemSchema = z.object({
+    id: z.string().min(1),
+    label: z.string().min(1, "Tab title is required").max(60),
+    title: z.string().max(160).optional().default(""),
+    subtitle: z.string().max(120).optional().default(""),
+    sourceType: z
+        .enum(["trending", "new_arrivals", "best_sellers", "featured", "category", "custom"])
+        .default("trending"),
+    categorySlug: z.string().max(140).optional().default(""),
+    productIds: z.array(z.string()).optional().default([]),
+    limit: z.coerce.number().min(1).max(30).optional().default(8),
+    viewAllLabel: z.string().max(80).optional().default("View All"),
+    viewAllHref: z.string().max(300).optional().default("/products"),
+    order: z.coerce.number().default(0),
+});
+
 const runwayPinItemSchema = z.object({
     id: z.string().min(1),
     slotLabel: z.string().min(1, "Piece slot label is required").max(80),
@@ -117,6 +133,7 @@ const homeSectionSchema = z.object({
     socialHandle: z.string().max(80).optional().default(""),
     socialUrl: z.string().max(300).optional().default(""),
     lookbookItems: z.array(lookbookItemSchema).optional().default([]),
+    tabs: z.array(curatedTabItemSchema).optional().default([]),
     order: z.coerce.number().default(0),
     isVisible: z.boolean().default(true),
 });

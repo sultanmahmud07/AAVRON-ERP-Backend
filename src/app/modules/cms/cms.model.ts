@@ -1,6 +1,7 @@
 import { model, Schema } from "mongoose";
 import {
     ICms,
+    ICmsCuratedTabItem,
     ICmsFeaturedCategory,
     ICmsHeroBanner,
     ICmsHomeSection,
@@ -63,6 +64,27 @@ const cmsLookbookItemSchema = new Schema<ICmsLookbookItem>(
         handle: { type: String, trim: true },
         caption: { type: String, trim: true },
         href: { type: String, trim: true },
+    },
+    { _id: false }
+);
+
+const cmsCuratedTabItemSchema = new Schema<ICmsCuratedTabItem>(
+    {
+        id: { type: String, required: true, trim: true },
+        label: { type: String, required: true, trim: true },
+        title: { type: String, trim: true },
+        subtitle: { type: String, trim: true },
+        sourceType: {
+            type: String,
+            enum: ["trending", "new_arrivals", "best_sellers", "featured", "category", "custom"],
+            default: "trending",
+        },
+        categorySlug: { type: String, trim: true },
+        productIds: { type: [String], default: [] },
+        limit: { type: Number, default: 8, min: 1, max: 30 },
+        viewAllLabel: { type: String, trim: true },
+        viewAllHref: { type: String, trim: true },
+        order: { type: Number, default: 0 },
     },
     { _id: false }
 );
@@ -131,6 +153,7 @@ const cmsHomeSectionSchema = new Schema<ICmsHomeSection>(
         socialHandle: { type: String, trim: true },
         socialUrl: { type: String, trim: true },
         lookbookItems: { type: [cmsLookbookItemSchema], default: [] },
+        tabs: { type: [cmsCuratedTabItemSchema], default: [] },
         order: { type: Number, default: 0 },
         isVisible: { type: Boolean, default: true },
     },

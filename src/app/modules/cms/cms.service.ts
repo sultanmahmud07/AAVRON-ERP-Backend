@@ -43,6 +43,41 @@ export const buildDefaultHomeSections = (brandName = "ARVYNO"): ICmsHomeSection[
         type: "curated_tabs",
         title: "Trending Now",
         subtitle: "Popular Picks",
+        tabs: [
+            {
+                id: "tab-trending",
+                label: "Trending",
+                title: "Trending Now",
+                subtitle: "Popular Picks",
+                sourceType: "trending",
+                limit: 8,
+                viewAllLabel: "View All Trending",
+                viewAllHref: "/products?sort=trending",
+                order: 0,
+            },
+            {
+                id: "tab-new",
+                label: "New Arrivals",
+                title: "New Arrivals",
+                subtitle: "Latest Drops",
+                sourceType: "new_arrivals",
+                limit: 8,
+                viewAllLabel: "Explore New Arrivals",
+                viewAllHref: "/categories/new-arrivals",
+                order: 1,
+            },
+            {
+                id: "tab-bestsellers",
+                label: "Best Sellers",
+                title: "Best Sellers",
+                subtitle: "Customer Favorites",
+                sourceType: "best_sellers",
+                limit: 8,
+                viewAllLabel: "View Best Sellers",
+                viewAllHref: "/categories/best-sellers",
+                order: 2,
+            },
+        ],
         order: 2,
         isVisible: true,
     },
@@ -423,6 +458,14 @@ const upsertCms = async (
         sanitized.homeSections = sanitized.homeSections.map((sec: any, idx: number) => ({
             ...sec,
             order: typeof sec.order === "number" ? sec.order : idx,
+            ...(Array.isArray(sec.tabs)
+                ? {
+                      tabs: sec.tabs.map((tab: any, tIdx: number) => ({
+                          ...tab,
+                          order: typeof tab.order === "number" ? tab.order : tIdx,
+                      })),
+                  }
+                : {}),
         }));
     }
 

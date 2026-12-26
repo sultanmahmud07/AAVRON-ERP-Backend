@@ -10,6 +10,7 @@ import {
     toObjectId,
 } from "../../utils/tenantScope";
 import { Branch } from "../branch/branch.model";
+import { InventoryService } from "../inventory/inventory.service";
 import { REVIEW_STATUS } from "../review/review.interface";
 import { Review } from "../review/review.model";
 import { productSearchableFields } from "./product.constant";
@@ -109,6 +110,29 @@ const createProduct = async (payload: IProduct, tenant?: ITenantScope) => {
         ...(vendorId ? { vendor: vendorId } : {}),
         ...(branchId ? { branch: branchId } : {}),
     });
+
+    if (created.vendor && Number(created.stock) > 0) {
+        await InventoryService.recordInventoryMovement({
+            product: created as any,
+            vendor: created.vendor,
+            branch: created.branch,
+            warehouse: created.warehouse,
+            warehouseName: created.warehouseName,
+            type: "OPENING",
+            quantityDelta: Number(created.stock),
+            previousStock: 0,
+            newStock: Number(created.stock),
+            unitCost: Number(created.purchasePrice) || 0,
+            referenceType: "PRODUCT",
+            referenceId: String(created._id),
+            reason: "Opening Stock on Product Creation",
+            performedBy: tenant?.userId ? toObjectId(tenant.userId) : undefined,
+        });
+    }
+
+    if (created.warehouse) {
+        await InventoryService.syncWarehouseUsedCapacity([created.warehouse]);
+    }
 
     return Product.findById(created._id)
         .populate("vendor", "name slug shortName")
@@ -408,6 +432,37 @@ const updateProduct = async (id: string, payload: Partial<IProduct>, tenant?: IT
         .populate("brand", "name slug logo")
         .populate("warehouse", "warehouseCode name");
 
+    if (updatedProduct?.vendor) {
+        const prevStock = Number(existingProduct.stock) || 0;
+        const nextStock = Number(updatedProduct.stock) || 0;
+        const delta = nextStock - prevStock;
+        const updatedWarehouseId =
+            (updatedProduct.warehouse as any)?._id || (updatedProduct.warehouse as any);
+        if (delta !== 0) {
+            await InventoryService.recordInventoryMovement({
+                product: updatedProduct as any,
+                vendor: existingProduct.vendor || (updatedProduct.vendor as any),
+                branch: (updatedProduct.branch as any)?._id || (updatedProduct.branch as any),
+                warehouse: updatedWarehouseId,
+                warehouseName: updatedProduct.warehouseName,
+                type: delta > 0 ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT",
+                quantityDelta: delta,
+                previousStock: prevStock,
+                newStock: nextStock,
+                unitCost: Number(updatedProduct.purchasePrice) || 0,
+                referenceType: "PRODUCT",
+                referenceId: String(updatedProduct._id),
+                reason: "Updated via Product Editor",
+                performedBy: tenant?.userId ? toObjectId(tenant.userId) : undefined,
+            });
+        }
+    }
+
+    await InventoryService.syncWarehouseUsedCapacity([
+        existingProduct.warehouse,
+        (updatedProduct?.warehouse as any)?._id || (updatedProduct?.warehouse as any),
+    ]);
+
     return updatedProduct;
 };
 
@@ -430,6 +485,9 @@ const deleteProduct = async (id: string, tenant?: ITenantScope) => {
     }
 
     await Product.findByIdAndDelete(id);
+    if (existingProduct.warehouse) {
+        await InventoryService.syncWarehouseUsedCapacity([existingProduct.warehouse]);
+    }
     return null;
 };
 

@@ -7,6 +7,7 @@ import { CategoryRoutes } from "../modules/category/category.route";
 import { CmsRoutes } from "../modules/cms/cms.route";
 import { ContactRoutes } from "../modules/contact/contact.route";
 import { CustomerRoutes } from "../modules/customer/customer.route";
+import { InventoryRoutes } from "../modules/inventory/inventory.route";
 import { NewsletterRoutes } from "../modules/newsletter/newsletter.route";
 import { OrderRoutes } from "../modules/order/order.route";
 import { OtpRoutes } from "../modules/otp/otp.route";
@@ -76,6 +77,10 @@ const moduleRoutes = [
     {
         path: "/product",
         route: ProductRoutes,
+    },
+    {
+        path: "/inventory",
+        route: InventoryRoutes,
     },
     {
         path: "/order",
